@@ -130,7 +130,7 @@ class TranscriptionCacheTests(unittest.TestCase):
 
     def test_partial_failure_reuses_successful_segment(self):
         def first_segment_only(raw, vocal, start, end):
-            # Segments run in parallel, so the failure follows the segment, not the call order
+            # The failure follows the segment, not the call order (MAI segments run in parallel)
             if start:
                 raise RuntimeError("interrupted")
             return result()

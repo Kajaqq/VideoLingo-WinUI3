@@ -121,8 +121,9 @@ def transcribe():
 
     total = len(segments)
     report_progress(0, total, f"Transcribed 0/{total} audio segments")
-    if runtime == "local" or total == 1:
-        # One model on this machine's GPU/CPU: one segment at a time
+    if runtime != "mai" or total == 1:
+        # Local models share this machine's GPU/CPU, and the ElevenLabs backend does not
+        # retry rate limits: one segment at a time. MAI retries 429 and 5xx answers.
         results = []
         for index, (start, end) in enumerate(segments):
             results.append(transcribe_segment(start, end))
