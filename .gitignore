@@ -180,3 +180,13 @@ videolingo_*.log
 /fonts/.*.part
 # The variable fonts put in fonts/ by hand to build them from without a network
 /fonts/NotoSans*wght*.ttf
+
+# ------------
+# WinUI desktop app (desktop/)
+# ------------
+desktop/**/bin/
+desktop/**/obj/
+desktop/**/publish/
+desktop/.vs/
+*.user
+!desktop/**/app.manifest

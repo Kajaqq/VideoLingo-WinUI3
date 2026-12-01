@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <!-- Navigation -->
+  <data name="NavProject.Content" xml:space="preserve"><value>Project</value></data>
+  <data name="NavProcess.Content" xml:space="preserve"><value>Process</value></data>
+  <data name="NavReview.Content" xml:space="preserve"><value>Review</value></data>
+  <data name="NavResults.Content" xml:space="preserve"><value>Results</value></data>
+  <data name="NavLog.Content" xml:space="preserve"><value>Log</value></data>
+
+  <!-- Common -->
+  <data name="Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="OpenSettings" xml:space="preserve"><value>Open settings</value></data>
+
+  <!-- Backend -->
+  <data name="BackendStarting" xml:space="preserve"><value>Starting the VideoLingo backend…</value></data>
+  <data name="BackendStartingMessage" xml:space="preserve"><value>The first start can take a while. Its output is on the Log page.</value></data>
+  <data name="BackendStopped" xml:space="preserve"><value>The backend is not running.</value></data>
+  <data name="BackendStart" xml:space="preserve"><value>Start</value></data>
+  <data name="BackendRestart" xml:space="preserve"><value>Restart</value></data>
+  <data name="BackendFailed" xml:space="preserve"><value>The backend stopped.</value></data>
+  <data name="BackendRepoMissing" xml:space="preserve"><value>VideoLingo folder not found.</value></data>
+  <data name="BackendRepoMissingMessage" xml:space="preserve"><value>Choose the folder that contains start.py and api.py in the settings.</value></data>
+  <data name="BackendNotInstalled" xml:space="preserve"><value>VideoLingo's Python environment is not installed.</value></data>
+  <data name="BackendNotInstalledMessage" xml:space="preserve"><value>Install it once in a terminal, then restart the backend. {0}</value></data>
+  <data name="BackendInstall" xml:space="preserve"><value>Install in a terminal</value></data>
+
+  <!-- Log page -->
+  <data name="LogTitle.Text" xml:space="preserve"><value>Backend log</value></data>
+  <data name="LogFollow.Header" xml:space="preserve"><value>Follow new lines</value></data>
+  <data name="LogCopy.Content" xml:space="preserve"><value>Copy</value></data>
+  <data name="LogClear.Content" xml:space="preserve"><value>Clear</value></data>
+  <data name="LogOpenRepo.Content" xml:space="preserve"><value>Open VideoLingo folder</value></data>
+</root>

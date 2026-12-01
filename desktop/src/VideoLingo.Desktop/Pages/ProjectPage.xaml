@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VideoLingo.Desktop.Pages.ProjectPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Padding="{StaticResource PagePadding}" Spacing="8">
+        <TextBlock Text="Project" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Text="Not built yet." />
+    </StackPanel>
+</Page>

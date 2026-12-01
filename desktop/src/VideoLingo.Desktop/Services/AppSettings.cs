@@ -1,0 +1,53 @@
+using System.Text.Json;
+
+namespace VideoLingo.Desktop.Services;
+
+/// <summary>Settings of the desktop app itself (not config.yaml), kept in %LOCALAPPDATA%\VideoLingo.Desktop.</summary>
+public sealed class AppSettings
+{
+    /// <summary>The VideoLingo repository with start.py and api.py; found next to the app when empty.</summary>
+    public string? RepoPath { get; set; }
+
+    /// <summary>Optional: a Python 3.12 with VideoLingo installed; runs api.py directly instead of uv run start.py.</summary>
+    public string? PythonPath { get; set; }
+
+    private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoLingo.Desktop");
+    private static string FilePath => Path.Combine(Folder, "settings.json");
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            return File.Exists(FilePath)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new()
+                : new();
+        }
+        catch (Exception)
+        {
+            return new();
+        }
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+    }
+
+    /// <summary>The configured repository, or the first folder above the app that has start.py and api.py.</summary>
+    public string? ResolveRepo()
+    {
+        if (IsRepo(RepoPath))
+            return Path.GetFullPath(RepoPath!);
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (IsRepo(dir.FullName))
+                return dir.FullName;
+        }
+        return null;
+    }
+
+    public static bool IsRepo(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && File.Exists(Path.Combine(path, "start.py")) && File.Exists(Path.Combine(path, "api.py"));
+}
