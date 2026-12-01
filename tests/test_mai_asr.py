@@ -107,21 +107,21 @@ class MaiAsrTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with patch.object(config_utils, "CONFIG_PATH", str(config)), patch.object(
-                mai_asr, "audio_codec", return_value="aac"
+                mai_asr, "audio_codec", return_value="opus"
             ), patch.object(
-                mai_asr, "audio_slice_copy", return_value=b"ADTS"
+                mai_asr, "audio_slice_copy", return_value=b"OggS"
             ) as copy, patch.object(
                 mai_asr, "check_cancel"
             ), patch.object(mai_asr.requests, "post", return_value=Reply()) as post:
                 converted = mai_asr.transcribe_audio_mai("raw", "vocal", 30, 35)
 
-        copy.assert_called_once_with("vocal", "adts", 30, 35)
+        copy.assert_called_once_with("vocal", "ogg", 30, 35, "copy")
         self.assertEqual(post.call_args.args[0], mai_asr.OPENROUTER_URL)
         options = post.call_args.kwargs
         self.assertEqual(options["headers"]["Authorization"], "Bearer test-openrouter-key")
         self.assertEqual(options["json"]["model"], "microsoft/mai-transcribe-2")
-        self.assertEqual(base64.b64decode(options["json"]["input_audio"]["data"]), b"ADTS")
-        self.assertEqual(options["json"]["input_audio"]["format"], "aac")
+        self.assertEqual(base64.b64decode(options["json"]["input_audio"]["data"]), b"OggS")
+        self.assertEqual(options["json"]["input_audio"]["format"], "ogg")
         self.assertEqual(options["json"]["timestamp_granularities"], ["word"])
         self.assertEqual(options["json"]["response_format"], "verbose_json")
         self.assertNotIn("language", options["json"])
@@ -137,6 +137,7 @@ class MaiAsrTests(unittest.TestCase):
             ("mp3", b"ID3", ("ID3", "mp3")),
             ("opus", b"OggS", ("OggS", "ogg")),
             ("pcm_s16le", b"RIFF", ("RIFF", "wav")),
+            ("aac", None, ("OPUS", "ogg")),  # rejected by MAI-Transcribe, see OPENROUTER_COPY_FORMATS
             ("alac", None, ("OPUS", "ogg")),  # not accepted by OpenRouter
             (None, None, ("OPUS", "ogg")),  # no audio codec found
         ]
@@ -166,16 +167,16 @@ class OpenRouterAudioWithFfmpegTests(unittest.TestCase):
                         *codec, str(path)], check=True)
         return str(path)
 
-    def test_aac_in_mp4_is_copied_as_adts_and_cut_to_the_interval(self):
+    def test_mp3_is_copied_and_aac_is_encoded_to_opus_both_cut_to_the_interval(self):
         with tempfile.TemporaryDirectory() as directory:
-            source = self.make(directory, "input.m4a", "-c:a", "aac")
-            audio, audio_format = mai_asr.openrouter_audio(source, 1.0, 3.0)
-            self.assertEqual(audio_format, "aac")
-            self.assertEqual(audio[0], 0xFF)
-            self.assertEqual(audio[1] & 0xF0, 0xF0)  # ADTS sync word
-            sliced = Path(directory) / "slice.aac"
-            sliced.write_bytes(audio)
-            self.assertAlmostEqual(audio_preprocess.get_audio_duration(str(sliced)), 2.0, delta=0.1)
+            for name, codec, expected in (("input.mp3", "libmp3lame", "mp3"), ("input.m4a", "aac", "ogg")):
+                with self.subTest(codec=codec):
+                    source = self.make(directory, name, "-c:a", codec)
+                    audio, audio_format = mai_asr.openrouter_audio(source, 1.0, 3.0)
+                    self.assertEqual(audio_format, expected)
+                    sliced = Path(directory) / f"slice.{expected}"
+                    sliced.write_bytes(audio)
+                    self.assertAlmostEqual(audio_preprocess.get_audio_duration(str(sliced)), 2.0, delta=0.1)
 
     def test_opus_of_a_video_is_cut_at_the_interval_not_at_a_video_keyframe(self):
         if not audio_preprocess._has_libopus():
@@ -194,6 +195,28 @@ class OpenRouterAudioWithFfmpegTests(unittest.TestCase):
             decoded = subprocess.run(["ffmpeg", "-v", "error", "-i", str(sliced), "-f", "s16le", "-ac", "1",
                                       "-ar", "48000", "-"], check=True, capture_output=True).stdout
             self.assertAlmostEqual(len(decoded) / 96000, 3.0, delta=0.1)
+
+    def test_every_slice_opens_in_libsndfile_like_mai_transcribe_reads_it(self):
+        # MAI-Transcribe answered `invalid_audio` with libsndfile's messages ("Format not
+        # recognised", "file is malformed") for the slices it could not read
+        try:
+            import soundfile
+        except ImportError:
+            self.skipTest("needs soundfile")
+        import io
+        sources = [("input.m4a", "-c:a", "aac"), ("input.mp3", "-c:a", "libmp3lame"),
+                   ("input.flac", "-c:a", "flac"), ("input.wav", "-c:a", "pcm_s16le")]
+        if audio_preprocess._has_libopus():
+            sources.append(("input.webm", "-c:a", "libopus"))
+        with tempfile.TemporaryDirectory() as directory:
+            for name, *codec in sources:
+                source = audio_preprocess.extract_audio_stream(
+                    self.make(directory, name, *codec), str(Path(directory) / f"{name}.mka"))
+                for start in (0, 1.3):
+                    with self.subTest(source=name, start=start):
+                        audio, _ = mai_asr.openrouter_audio(source, start, start + 3)
+                        data, rate = soundfile.read(io.BytesIO(audio))
+                        self.assertAlmostEqual(len(data) / rate, 3.0, delta=0.1)
 
     def test_wav_is_copied_and_alac_is_encoded_to_opus(self):
         with tempfile.TemporaryDirectory() as directory:

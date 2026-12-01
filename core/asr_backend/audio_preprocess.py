@@ -1,4 +1,4 @@
-import os, subprocess
+import os, subprocess, tempfile
 import pandas as pd
 import math
 from typing import Dict, List, Tuple
@@ -64,11 +64,12 @@ def audio_codec(path):
         _CODECS[key] = result.stdout.strip().splitlines()[0].strip() if result.stdout.strip() else None
     return _CODECS[key]
 
-def audio_slice_copy(path, muxer, start=None, end=None):
+def audio_slice_copy(path, muxer, start=None, end=None, codec='copy'):
     """The interval of the first audio stream without re-encoding it, in the container `muxer`.
 
     A stream copy can only cut between packets, so the slice starts up to one packet (about
-    20-26 ms for AAC, Opus and MP3) before `start`.
+    20-26 ms for Opus and MP3) before `start`. `codec` can name a lossless encoder instead:
+    a copied FLAC keeps the header of the whole source, whose length is wrong for a slice.
     """
     _interval_input(path, start, end)  # validates the interval
     start = start or 0
@@ -83,9 +84,14 @@ def audio_slice_copy(path, muxer, start=None, end=None):
         cmd += ['-ss', str(start - coarse)]
     if end is not None:
         cmd += ['-t', str(end - start)]
-    cmd += ['-map', '0:a:0', '-vn', '-sn', '-dn', '-c:a', 'copy', '-avoid_negative_ts', 'make_zero',
-            '-f', muxer, 'pipe:1']
-    return subprocess.run(cmd, check=True, capture_output=True).stdout
+    # A file, not a pipe: FLAC and WAV write their length into the header once they are done
+    with tempfile.TemporaryDirectory() as directory:
+        target = os.path.join(directory, 'slice')
+        cmd += ['-map', '0:a:0', '-vn', '-sn', '-dn', '-c:a', codec, '-avoid_negative_ts', 'make_zero',
+                '-f', muxer, target]
+        subprocess.run(cmd, check=True, capture_output=True)
+        with open(target, 'rb') as file:
+            return file.read()
 
 COPY_SEEK_MARGIN = 30.0
 
@@ -100,7 +106,9 @@ def audio_slice_opus(path, start=None, end=None):
     else:
         # FFmpeg's own Opus encoder is marked experimental and only takes 48 kHz
         cmd += ['-c:a', 'opus', '-strict', '-2', '-ar', '48000', '-b:a', OPUS_BITRATE]
-    cmd += ['-f', 'ogg', 'pipe:1']
+    # Without it, Opus encoded from AAC starts at a negative time, and libsndfile (which MAI-Transcribe
+    # uses to read it) rejects the file as malformed
+    cmd += ['-avoid_negative_ts', 'make_zero', '-f', 'ogg', 'pipe:1']
     return subprocess.run(cmd, check=True, capture_output=True).stdout
 
 _LIBOPUS = []

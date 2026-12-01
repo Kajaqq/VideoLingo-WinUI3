@@ -152,15 +152,19 @@ def openrouter2whisper(result, offset=0.0):
 # Audio formats OpenRouter accepts, by the ffprobe codec name of the source:
 # codec -> (OpenRouter `format`, ffmpeg muxer). The codec is sent as it is, only re-wrapped
 # so that a slice can be cut; everything else is encoded to Opus.
+# AAC is not here: OpenRouter lists aac and m4a, but MAI-Transcribe answers both, raw ADTS and
+# MP4, with `invalid_audio` ("Format not recognised"), tested live in December 2026.
 OPENROUTER_COPY_FORMATS = {
     "mp3": ("mp3", "mp3"),
-    "flac": ("flac", "flac"),
-    "aac": ("aac", "adts"),
+    "flac": ("flac", "flac"),  # re-encoded losslessly, see OPENROUTER_LOSSLESS_CODECS
     "vorbis": ("ogg", "ogg"),
     "opus": ("ogg", "ogg"),
     **{codec: ("wav", "wav") for codec in (
         "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_u8", "pcm_alaw", "pcm_mulaw")},
 }
+# A copied FLAC keeps the sample count of the whole source in its header; FLAC to FLAC is
+# bit-exact, so these are encoded again instead of copied.
+OPENROUTER_LOSSLESS_CODECS = {"flac": "flac"}
 # A slice copied from uncompressed or lossless audio can be large (2 minutes of 48 kHz stereo
 # WAV is about 23 MB, a third more as base64); above this it is encoded to Opus instead.
 OPENROUTER_MAX_COPY_BYTES = 20 * 1024 * 1024
@@ -176,7 +180,7 @@ def openrouter_audio(path, start=None, end=None):
     if codec in OPENROUTER_COPY_FORMATS:
         audio_format, muxer = OPENROUTER_COPY_FORMATS[codec]
         try:
-            audio = audio_slice_copy(path, muxer, start, end)
+            audio = audio_slice_copy(path, muxer, start, end, OPENROUTER_LOSSLESS_CODECS.get(codec, "copy"))
         except subprocess.CalledProcessError as error:
             detail = (error.stderr or b"").decode("utf-8", "replace").strip()[:300]
             rprint(f"[yellow]Copying the {codec} audio failed ({detail}); encoding to Opus[/yellow]")
