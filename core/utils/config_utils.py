@@ -1,4 +1,5 @@
 from ruamel.yaml import YAML
+import copy
 import hashlib
 import os
 import threading
@@ -14,19 +15,40 @@ yaml.preserve_quotes = True
 # load & update config
 # -----------------------
 
+# Parsing config.yaml with ruamel takes ~10 ms and the LLM steps read several keys per request
+# from many threads, so the parsed file is kept until its path, size or modification time changes.
+_cache = {"stamp": None, "data": None}
+
+
+def _stamp(path):
+    stat = os.stat(path)
+    return os.path.abspath(path), stat.st_mtime_ns, stat.st_size
+
+
+def _cached_config():
+    """The parsed config.yaml; call with `lock` held (the shared YAML instance is not thread-safe)."""
+    stamp = _stamp(CONFIG_PATH)
+    if _cache["stamp"] != stamp:
+        with open(CONFIG_PATH, 'r', encoding='utf-8') as file:
+            _cache["data"] = yaml.load(file)
+        _cache["stamp"] = stamp
+    return _cache["data"]
+
+
+def _forget_config():
+    _cache["stamp"] = _cache["data"] = None
+
+
 def load_key(key):
     with lock:
-        with open(CONFIG_PATH, 'r', encoding='utf-8') as file:
-            data = yaml.load(file)
-
-    keys = key.split('.')
-    value = data
-    for k in keys:
-        if isinstance(value, dict) and k in value:
-            value = value[k]
-        else:
-            raise KeyError(f"Key '{k}' not found in configuration")
-    return value
+        value = _cached_config()
+        for k in key.split('.'):
+            if isinstance(value, dict) and k in value:
+                value = value[k]
+            else:
+                raise KeyError(f"Key '{k}' not found in configuration")
+        # Callers may change what they get; the cached copy must stay as the file says
+        return copy.deepcopy(value) if isinstance(value, (dict, list)) else value
 
 def load_key_or(key, default):
     """Read an optional key; config.yaml files written before the key existed keep working."""
@@ -56,6 +78,7 @@ def update_key(key, new_value, add_missing=False):
                 current["detected_language"] = new_value
             with open(CONFIG_PATH, 'w', encoding='utf-8') as file:
                 yaml.dump(data, file)
+            _forget_config()
             return True
         else:
             raise KeyError(f"Key '{keys[-1]}' not found in configuration")
@@ -149,6 +172,7 @@ def update_keys(changes, expected_version=None, addable=None):
         with open(tmp, 'w', encoding='utf-8') as file:
             yaml.dump(data, file)
         os.replace(tmp, CONFIG_PATH)
+        _forget_config()
         with open(CONFIG_PATH, 'rb') as file:
             return _version(file.read())
 

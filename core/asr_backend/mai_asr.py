@@ -1,12 +1,14 @@
 import base64
 import json
+import subprocess
+import threading
 import time
 from urllib.parse import urlsplit
 
 import requests
 from rich import print as rprint
 
-from core.asr_backend.audio_preprocess import audio_slice_wav
+from core.asr_backend.audio_preprocess import audio_codec, audio_slice_copy, audio_slice_opus, audio_slice_wav
 from core.utils import check_cancel, load_key, load_key_or, update_key
 
 API_VERSION = "2025-10-15"
@@ -20,6 +22,7 @@ RETRY_STATUS = {408, 429}
 # Regions supported when this integration was written. A resource endpoint or
 # region can also be entered manually when a region is not in this list.
 REGIONS = ["eastus", "westus", "westus2", "northeurope", "southeastasia", "centralindia"]
+_REGION_LOCK = threading.Lock()
 
 
 def detect_region(api_key, regions=REGIONS, timeout=10):
@@ -146,6 +149,44 @@ def openrouter2whisper(result, offset=0.0):
     return {"segments": segments, "language": language.split("-")[0] if language else None}
 
 
+# Audio formats OpenRouter accepts, by the ffprobe codec name of the source:
+# codec -> (OpenRouter `format`, ffmpeg muxer). The codec is sent as it is, only re-wrapped
+# so that a slice can be cut; everything else is encoded to Opus.
+OPENROUTER_COPY_FORMATS = {
+    "mp3": ("mp3", "mp3"),
+    "flac": ("flac", "flac"),
+    "aac": ("aac", "adts"),
+    "vorbis": ("ogg", "ogg"),
+    "opus": ("ogg", "ogg"),
+    **{codec: ("wav", "wav") for codec in (
+        "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_u8", "pcm_alaw", "pcm_mulaw")},
+}
+# A slice copied from uncompressed or lossless audio can be large (2 minutes of 48 kHz stereo
+# WAV is about 23 MB, a third more as base64); above this it is encoded to Opus instead.
+OPENROUTER_MAX_COPY_BYTES = 20 * 1024 * 1024
+
+
+def openrouter_audio(path, start=None, end=None):
+    """(audio bytes, OpenRouter format) of the interval: the source codec when OpenRouter takes it, else Opus."""
+    try:
+        codec = audio_codec(path)
+    except (OSError, subprocess.CalledProcessError) as error:
+        rprint(f"[yellow]Could not read the audio codec of {path} ({error}); encoding to Opus[/yellow]")
+        codec = None
+    if codec in OPENROUTER_COPY_FORMATS:
+        audio_format, muxer = OPENROUTER_COPY_FORMATS[codec]
+        try:
+            audio = audio_slice_copy(path, muxer, start, end)
+        except subprocess.CalledProcessError as error:
+            detail = (error.stderr or b"").decode("utf-8", "replace").strip()[:300]
+            rprint(f"[yellow]Copying the {codec} audio failed ({detail}); encoding to Opus[/yellow]")
+        else:
+            if audio and len(audio) <= OPENROUTER_MAX_COPY_BYTES:
+                return audio, audio_format
+            rprint(f"[yellow]The {codec} slice is {len(audio) / 2**20:.1f} MB; encoding to Opus[/yellow]")
+    return audio_slice_opus(path, start, end), "ogg"
+
+
 def transcribe_audio_mai(raw_audio_path, vocal_audio_path, start=None, end=None):
     rprint(f"[cyan]🎤 Transcribing with {MODEL}: {vocal_audio_path}[/cyan]")
     provider = selected_provider()
@@ -153,17 +194,21 @@ def transcribe_audio_mai(raw_audio_path, vocal_audio_path, start=None, end=None)
     language = load_key("whisper.language")
     started = time.time()
     if provider == "azure" and not region:
-        region = detect_region(api_key)
-        if not region:
-            raise ValueError("The Azure Speech key was not accepted in any MAI-Transcribe region; check whisper.mai_api_key.")
-        update_key("whisper.mai_region", region, add_missing=True)
+        # Segments are transcribed in parallel: the first one detects the region for the others
+        with _REGION_LOCK:
+            region = str(load_key_or("whisper.mai_region", "") or "").strip()
+            if not region:
+                region = detect_region(api_key)
+                if not region:
+                    raise ValueError("The Azure Speech key was not accepted in any MAI-Transcribe region; check whisper.mai_api_key.")
+                update_key("whisper.mai_region", region, add_missing=True)
     check_cancel()
-    audio = audio_slice_wav(vocal_audio_path, start, end)
     if provider == "openrouter":
+        audio, audio_format = openrouter_audio(vocal_audio_path, start, end)
         url = OPENROUTER_URL
         payload = {
             "model": OPENROUTER_MODEL,
-            "input_audio": {"data": base64.b64encode(audio).decode("ascii"), "format": "wav"},
+            "input_audio": {"data": base64.b64encode(audio).decode("ascii"), "format": audio_format},
             "response_format": "verbose_json", "timestamp_granularities": ["word"],
             "provider": {"options": {"azure": {"enhancedMode": {
                 "modelOptions": {"transcribeStyle": "clean"}}}}},
@@ -173,6 +218,7 @@ def transcribe_audio_mai(raw_audio_path, vocal_audio_path, start=None, end=None)
         request_options = {"headers": {"Authorization": f"Bearer {api_key}"},
                            "json": payload, "timeout": 75}
     else:
+        audio = audio_slice_wav(vocal_audio_path, start, end)
         url = transcription_url(region)
         request_options = {
             "headers": {"Ocp-Apim-Subscription-Key": api_key},

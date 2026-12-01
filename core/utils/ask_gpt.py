@@ -17,30 +17,104 @@ from core.utils.decorator import except_handler
 LOCK = Lock()
 GPT_LOG_FOLDER = 'output/gpt_log'
 
-def _save_cache(model, prompt, resp_content, resp_type, resp, message=None, log_title="default", usage=None):
-    with LOCK:
-        logs = []
-        file = os.path.join(GPT_LOG_FOLDER, f"{log_title}.json")
-        os.makedirs(os.path.dirname(file), exist_ok=True)
-        if os.path.exists(file):
+# Each log stays a JSON list on disk. Reading and rewriting the whole list on every request
+# grew with the length of the video, under one lock for all workers. Instead, the responses of
+# a file are indexed in memory once, and new entries are appended in place of the closing `]`.
+# The index is read again when the file changed in another way (deleted, archived, edited).
+_LOG_INDEX = {}  # absolute path -> {"stamp": (mtime_ns, size) or None, "resps": {(prompt, resp_type): resp}}
+
+
+def _log_file(log_title):
+    return os.path.abspath(os.path.join(GPT_LOG_FOLDER, f"{log_title}.json"))
+
+
+def _file_stamp(file):
+    try:
+        stat = os.stat(file)
+    except FileNotFoundError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
+def _log_index(file):
+    """The responses of a log file by (prompt, resp_type), the first one of each; call with LOCK held."""
+    stamp = _file_stamp(file)
+    index = _LOG_INDEX.get(file)
+    if index is None or index["stamp"] != stamp:
+        resps = {}
+        if stamp is not None:
             with open(file, 'r', encoding='utf-8') as f:
-                logs = json.load(f)
-        entry = {"model": model, "prompt": prompt, "resp_content": resp_content, "resp_type": resp_type, "resp": resp, "message": message}
-        if usage:
-            entry.update(usage)  # cost, served_model, provider when the server reports them
-        logs.append(entry)
-        with open(file, 'w', encoding='utf-8') as f:
-            json.dump(logs, f, ensure_ascii=False, indent=4)
+                for item in json.load(f):
+                    resps.setdefault((item["prompt"], item["resp_type"]), item["resp"])
+        index = _LOG_INDEX[file] = {"stamp": stamp, "resps": resps}
+    return index
+
+
+def _append_entry(file, entry):
+    """Add one entry to the JSON list of `file` without rewriting the entries before it."""
+    text = json.dumps(entry, ensure_ascii=False, indent=4)
+    text = "\n".join("    " + line for line in text.splitlines())  # as json.dump(logs, indent=4) lays it out
+    with open(file, 'r+b') as f:
+        f.seek(0, os.SEEK_END)
+        pos = f.tell()
+        char = prev = b""
+        # Find the closing bracket of the list, skipping trailing whitespace
+        while pos > 0:
+            f.seek(pos - 1)
+            char = f.read(1)
+            if not char.isspace():
+                break
+            pos -= 1
+        if char != b"]" or pos < 2:
+            raise ValueError(f"{file} is not a JSON list")
+        # An empty list has `[` right before `]`
+        before = pos - 1
+        while before > 0:
+            f.seek(before - 1)
+            prev = f.read(1)
+            if not prev.isspace():
+                break
+            before -= 1
+        separator = "\n" if prev == b"[" else ",\n"
+        f.seek(before)
+        f.truncate()
+        f.write((separator + text + "\n]").encode("utf-8"))
+
+
+def _save_cache(model, prompt, resp_content, resp_type, resp, message=None, log_title="default", usage=None):
+    entry = {"model": model, "prompt": prompt, "resp_content": resp_content, "resp_type": resp_type, "resp": resp, "message": message}
+    if usage:
+        entry.update(usage)  # cost, served_model, provider when the server reports them
+    with LOCK:
+        file = _log_file(log_title)
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        index = _log_index(file)
+        try:
+            if index["stamp"] is None:
+                raise FileNotFoundError(file)
+            _append_entry(file, entry)
+        except (OSError, ValueError):
+            # New file, or one that is no longer a JSON list: write it whole as before
+            logs = []
+            if index["stamp"] is not None:
+                try:
+                    with open(file, 'r', encoding='utf-8') as f:
+                        logs = json.load(f)
+                except ValueError:
+                    logs = []
+                if not isinstance(logs, list):
+                    logs = []
+            logs.append(entry)
+            with open(file, 'w', encoding='utf-8') as f:
+                json.dump(logs, f, ensure_ascii=False, indent=4)
+        index["resps"].setdefault((prompt, resp_type), resp)
+        index["stamp"] = _file_stamp(file)
+
 
 def _load_cache(prompt, resp_type, log_title):
     with LOCK:
-        file = os.path.join(GPT_LOG_FOLDER, f"{log_title}.json")
-        if os.path.exists(file):
-            with open(file, 'r', encoding='utf-8') as f:
-                for item in json.load(f):
-                    if item["prompt"] == prompt and item["resp_type"] == resp_type:
-                        return item["resp"]
-        return False
+        file = _log_file(log_title)
+        return _log_index(file)["resps"].get((prompt, resp_type), False)
 
 # ------------
 # api key
@@ -122,6 +196,26 @@ def usage_details(resp_raw):
     return (float(cost) if isinstance(cost, (int, float)) else None), getattr(resp_raw, "model", None), extra.get("provider")
 
 # ------------
+# client
+# ------------
+
+# One client per server and key: its connection pool keeps the connections open between
+# requests, so each request does not pay for a new TCP and TLS handshake. The OpenAI client
+# is safe to share between the worker threads.
+_CLIENTS = {}
+_CLIENTS_LOCK = Lock()
+
+def get_client(api_key, base_url, openrouter):
+    key = (OpenAI, api_key, base_url, openrouter)
+    with _CLIENTS_LOCK:
+        client = _CLIENTS.get(key)
+        if client is None:
+            client = (OpenAI(api_key=api_key, base_url=base_url, default_headers=OPENROUTER_HEADERS) if openrouter
+                      else OpenAI(api_key=api_key, base_url=base_url))
+            _CLIENTS[key] = client
+        return client
+
+# ------------
 # parse json response
 # ------------
 
@@ -157,8 +251,7 @@ def ask_gpt(prompt, resp_type=None, valid_def=None, log_title="default"):
     model = load_key("api.model")
     base_url = normalize_base_url(load_key("api.base_url"))
     openrouter = is_openrouter(base_url)
-    client = (OpenAI(api_key=api_key, base_url=base_url, default_headers=OPENROUTER_HEADERS) if openrouter
-              else OpenAI(api_key=api_key, base_url=base_url))
+    client = get_client(api_key, base_url, openrouter)
     response_format = {"type": "json_object"} if resp_type == "json" and load_key("api.llm_support_json") else None
 
     messages = [{"role": "user", "content": prompt}]

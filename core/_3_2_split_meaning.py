@@ -26,11 +26,10 @@ def find_split_positions(original, modified):
     for i in range(len(parts) - 1):
         max_similarity = 0
         best_split = None
+        modified_left = join_words(parts[i].split(), joiner)
 
         for j in range(start, len(original)):
             original_left = original[start:j]
-            modified_left = join_words(parts[i].split(), joiner)
-
             left_similarity = SequenceMatcher(None, original_left, modified_left).ratio()
 
             if left_similarity > max_similarity:

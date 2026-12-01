@@ -21,6 +21,8 @@ _OUTPUT_DIR = "output"
 _AUDIO_DIR = "output/audio"
 _RAW_AUDIO_FILE = "output/audio/raw.mp3"
 _VOCAL_AUDIO_FILE = "output/audio/vocal.mp3"
+# The audio stream of the input, copied without re-encoding (Matroska holds any codec)
+_SOURCE_AUDIO_FILE = "output/audio/source_audio.mka"
 _BACKGROUND_AUDIO_FILE = "output/audio/background.mp3"
 _AUDIO_REFERS_DIR = "output/audio/refers"
 _AUDIO_SEGS_DIR = "output/audio/segs"
@@ -51,6 +53,7 @@ __all__ = [
     "_AUDIO_DIR",
     "_RAW_AUDIO_FILE",
     "_VOCAL_AUDIO_FILE",
+    "_SOURCE_AUDIO_FILE",
     "_BACKGROUND_AUDIO_FILE",
     "_AUDIO_REFERS_DIR",
     "_AUDIO_SEGS_DIR",

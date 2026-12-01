@@ -1,5 +1,6 @@
 import datetime
 import re
+import threading
 import pandas as pd
 from rich.console import Console
 from rich.panel import Panel
@@ -15,10 +16,15 @@ TRANS_SUBS_FOR_AUDIO_FILE = 'output/audio/trans_subs_for_audio.srt'
 SRC_SUBS_FOR_AUDIO_FILE = 'output/audio/src_subs_for_audio.srt'
 ESTIMATOR = None
 
+_ESTIMATOR_LOCK = threading.Lock()
+
 def check_len_then_trim(text, duration):
+    """Shorten `text` when it is too long to be read in `duration`; may be called from several threads."""
     global ESTIMATOR
     if ESTIMATOR is None:
-        ESTIMATOR = init_estimator()
+        with _ESTIMATOR_LOCK:
+            if ESTIMATOR is None:
+                ESTIMATOR = init_estimator()
     estimated_duration = estimate_duration(text, ESTIMATOR) / speed_factor['max']
     
     console.print(f"Subtitle text: {text}, "

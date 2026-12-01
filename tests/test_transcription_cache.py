@@ -129,7 +129,12 @@ class TranscriptionCacheTests(unittest.TestCase):
         pd.testing.assert_frame_equal(expected, pd.read_excel(asr._2_CLEANED_CHUNKS))
 
     def test_partial_failure_reuses_successful_segment(self):
-        transcriber = Mock(side_effect=[result(), RuntimeError("interrupted")])
+        def first_segment_only(raw, vocal, start, end):
+            # Segments run in parallel, so the failure follows the segment, not the call order
+            if start:
+                raise RuntimeError("interrupted")
+            return result()
+        transcriber = Mock(side_effect=first_segment_only)
         with self.assertRaisesRegex(RuntimeError, "interrupted"):
             self.run_transcribe(transcriber, ((0, 1), (1, 2)))
         self.assertFalse(Path(asr._2_CLEANED_CHUNKS).exists())

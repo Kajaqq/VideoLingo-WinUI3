@@ -1,5 +1,7 @@
 from core.utils import *
-from core.asr_backend.audio_preprocess import process_transcription, convert_video_to_audio, prepare_audio_for_asr, split_audio, save_results, normalize_audio_volume
+import subprocess
+from core.asr_backend.audio_preprocess import (process_transcription, convert_video_to_audio, prepare_audio_for_asr,
+                                               split_audio, save_results, normalize_audio_volume, extract_audio_stream)
 from core._1_ytdlp import find_media_file
 from core.utils.models import *
 from core.asr_backend import transcription_cache as cache
@@ -93,24 +95,64 @@ def transcribe():
     else:
         raise ValueError(f"Unsupported ASR runtime: {runtime}")
 
-    for index, (start, end) in enumerate(segments):
+    # OpenRouter takes compressed audio: without vocal separation it gets the audio stream of the
+    # input itself, copied without re-encoding (see mai_asr.openrouter_audio), instead of the MP3
+    # that was transcoded from it for the other steps.
+    asr_audio = vocal_audio
+    if runtime == "mai" and selected_provider() == "openrouter" and not demucs:
+        try:
+            asr_audio = extract_audio_stream(media_file)
+        except (OSError, subprocess.CalledProcessError) as error:
+            rprint(f"[yellow]⚠️ Could not copy the audio stream of the input ({error}); using {vocal_audio}[/yellow]")
+
+    def transcribe_segment(start, end):
+        """(result, language) of one segment, from the cache when it has it."""
         check_cancel()
-        report_progress(index, len(segments), f"Transcribed {index}/{len(segments)} audio segments")
         part = f"{start}_{end}"
         cached = cache.read_result(key, part) if key else None
         if cached:
-            result = cached["result"]
-            language = cached["language"]
-        else:
-            result = ts(_RAW_AUDIO_FILE, vocal_audio, start, end)
-            check_cancel()
-            language = whisper["language"] if whisper["language"] != "auto" else result.get("language")
-            if key:
-                cache.write_result(key, part, result, language)
-        if language:
+            return cached["result"], cached["language"]
+        result = ts(_RAW_AUDIO_FILE, asr_audio, start, end)
+        check_cancel()
+        language = whisper["language"] if whisper["language"] != "auto" else result.get("language")
+        if key:
+            cache.write_result(key, part, result, language)
+        return result, language
+
+    total = len(segments)
+    report_progress(0, total, f"Transcribed 0/{total} audio segments")
+    if runtime == "local" or total == 1:
+        # One model on this machine's GPU/CPU: one segment at a time
+        results = []
+        for index, (start, end) in enumerate(segments):
+            results.append(transcribe_segment(start, end))
+            report_progress(index + 1, total, f"Transcribed {index + 1}/{total} audio segments")
+    else:
+        # Cloud requests mostly wait for the server, and the segments do not depend on each other
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        try:
+            workers = int(load_key("max_workers") or 4)
+        except KeyError:
+            workers = 4
+        workers = max(1, min(workers, total))
+        results = [None] * total
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = {executor.submit(transcribe_segment, start, end): index
+                       for index, (start, end) in enumerate(segments)}
+            try:
+                for done, future in enumerate(as_completed(futures), 1):
+                    results[futures[future]] = future.result()
+                    report_progress(done, total, f"Transcribed {done}/{total} audio segments")
+            except BaseException:
+                for future in futures:
+                    future.cancel()
+                raise
+
+    for result, segment_language in results:
+        if segment_language:
+            language = segment_language
             update_key("whisper.detected_language", language)
         all_results.append(result)
-    report_progress(len(segments), len(segments), f"Transcribed {len(segments)}/{len(segments)} audio segments")
 
     # 5. Combine results
     combined_result = {'segments': []}

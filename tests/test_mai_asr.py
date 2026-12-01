@@ -2,6 +2,8 @@
 
 import base64
 import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +11,7 @@ from unittest.mock import patch
 
 import requests
 
-from core.asr_backend import mai_asr
+from core.asr_backend import audio_preprocess, mai_asr
 from core.utils import config_utils
 
 
@@ -105,17 +107,21 @@ class MaiAsrTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with patch.object(config_utils, "CONFIG_PATH", str(config)), patch.object(
-                mai_asr, "audio_slice_wav", return_value=b"RIFF"
+                mai_asr, "audio_codec", return_value="aac"
             ), patch.object(
+                mai_asr, "audio_slice_copy", return_value=b"ADTS"
+            ) as copy, patch.object(
                 mai_asr, "check_cancel"
             ), patch.object(mai_asr.requests, "post", return_value=Reply()) as post:
                 converted = mai_asr.transcribe_audio_mai("raw", "vocal", 30, 35)
 
+        copy.assert_called_once_with("vocal", "adts", 30, 35)
         self.assertEqual(post.call_args.args[0], mai_asr.OPENROUTER_URL)
         options = post.call_args.kwargs
         self.assertEqual(options["headers"]["Authorization"], "Bearer test-openrouter-key")
         self.assertEqual(options["json"]["model"], "microsoft/mai-transcribe-2")
-        self.assertEqual(base64.b64decode(options["json"]["input_audio"]["data"]), b"RIFF")
+        self.assertEqual(base64.b64decode(options["json"]["input_audio"]["data"]), b"ADTS")
+        self.assertEqual(options["json"]["input_audio"]["format"], "aac")
         self.assertEqual(options["json"]["timestamp_granularities"], ["word"])
         self.assertEqual(options["json"]["response_format"], "verbose_json")
         self.assertNotIn("language", options["json"])
@@ -125,6 +131,78 @@ class MaiAsrTests(unittest.TestCase):
     def test_openrouter_text_without_word_timing_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "without word timestamps"):
             mai_asr.openrouter2whisper({"text": "Hello", "words": []})
+
+    def test_openrouter_audio_copies_accepted_codecs_and_encodes_the_rest_to_opus(self):
+        cases = [
+            ("mp3", b"ID3", ("ID3", "mp3")),
+            ("opus", b"OggS", ("OggS", "ogg")),
+            ("pcm_s16le", b"RIFF", ("RIFF", "wav")),
+            ("alac", None, ("OPUS", "ogg")),  # not accepted by OpenRouter
+            (None, None, ("OPUS", "ogg")),  # no audio codec found
+        ]
+        for codec, copied, expected in cases:
+            with self.subTest(codec=codec), patch.object(mai_asr, "audio_codec", return_value=codec), \
+                    patch.object(mai_asr, "audio_slice_copy", return_value=copied), \
+                    patch.object(mai_asr, "audio_slice_opus", return_value=b"OPUS"):
+                audio, audio_format = mai_asr.openrouter_audio("input.mkv", 0, 120)
+                self.assertEqual((audio.decode(), audio_format), expected)
+
+    def test_openrouter_audio_falls_back_to_opus_when_the_copy_is_too_large_or_fails(self):
+        failure = subprocess.CalledProcessError(1, "ffmpeg", stderr=b"broken")
+        for copy in ({"return_value": b"x" * (mai_asr.OPENROUTER_MAX_COPY_BYTES + 1)}, {"side_effect": failure}):
+            with self.subTest(copy=list(copy)), patch.object(mai_asr, "audio_codec", return_value="flac"), \
+                    patch.object(mai_asr, "audio_slice_copy", **copy), \
+                    patch.object(mai_asr, "audio_slice_opus", return_value=b"OPUS"):
+                self.assertEqual(mai_asr.openrouter_audio("input.flac", 0, 120), (b"OPUS", "ogg"))
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe")
+class OpenRouterAudioWithFfmpegTests(unittest.TestCase):
+    """Real ffmpeg: the codec of the input decides whether its audio is copied or encoded."""
+
+    def make(self, directory, name, *codec):
+        path = Path(directory) / name
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
+                        *codec, str(path)], check=True)
+        return str(path)
+
+    def test_aac_in_mp4_is_copied_as_adts_and_cut_to_the_interval(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = self.make(directory, "input.m4a", "-c:a", "aac")
+            audio, audio_format = mai_asr.openrouter_audio(source, 1.0, 3.0)
+            self.assertEqual(audio_format, "aac")
+            self.assertEqual(audio[0], 0xFF)
+            self.assertEqual(audio[1] & 0xF0, 0xF0)  # ADTS sync word
+            sliced = Path(directory) / "slice.aac"
+            sliced.write_bytes(audio)
+            self.assertAlmostEqual(audio_preprocess.get_audio_duration(str(sliced)), 2.0, delta=0.1)
+
+    def test_opus_of_a_video_is_cut_at_the_interval_not_at_a_video_keyframe(self):
+        if not audio_preprocess._has_libopus():
+            self.skipTest("needs ffmpeg with libopus")
+        with tempfile.TemporaryDirectory() as directory:
+            video = Path(directory) / "video.mp4"
+            # One video keyframe, at 0: a copy straight from the video would start there
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=8", "-f", "lavfi",
+                            "-i", "color=s=64x64:d=8", "-c:a", "libopus", "-c:v", "mpeg4", "-g", "1000",
+                            "-shortest", str(video)], check=True)
+            source = audio_preprocess.extract_audio_stream(video, str(Path(directory) / "audio" / "source.mka"))
+            audio, audio_format = mai_asr.openrouter_audio(source, 2.0, 5.0)
+            self.assertEqual((audio[:4], audio_format), (b"OggS", "ogg"))
+            sliced = Path(directory) / "slice.ogg"
+            sliced.write_bytes(audio)
+            decoded = subprocess.run(["ffmpeg", "-v", "error", "-i", str(sliced), "-f", "s16le", "-ac", "1",
+                                      "-ar", "48000", "-"], check=True, capture_output=True).stdout
+            self.assertAlmostEqual(len(decoded) / 96000, 3.0, delta=0.1)
+
+    def test_wav_is_copied_and_alac_is_encoded_to_opus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            wav = self.make(directory, "input.wav", "-c:a", "pcm_s16le")
+            audio, audio_format = mai_asr.openrouter_audio(wav, 0, 2)
+            self.assertEqual((audio[:4], audio_format), (b"RIFF", "wav"))
+            alac = self.make(directory, "input_alac.m4a", "-c:a", "alac")
+            audio, audio_format = mai_asr.openrouter_audio(alac, 0, 2)
+            self.assertEqual((audio[:4], audio_format), (b"OggS", "ogg"))
 
 
 if __name__ == "__main__":
