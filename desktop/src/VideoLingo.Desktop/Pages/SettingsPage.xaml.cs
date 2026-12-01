@@ -12,7 +12,11 @@ namespace VideoLingo.Desktop.Pages;
 public sealed record Choice(string Value, string Label);
 
 /// <summary>A model suggestion: the id goes into the box, the label (with price for OpenRouter) is shown.</summary>
-public sealed record ModelChoice(string Id, string Label);
+public sealed record ModelChoice(string Id, string Label)
+{
+    // AutoSuggestBox puts ToString() of a chosen suggestion into the box (no TextMemberPath, which needs reflection)
+    public override string ToString() => Id;
+}
 
 /// <summary>
 /// config.yaml settings for recognition, translation and subtitles (no dubbing in v1), saved together
