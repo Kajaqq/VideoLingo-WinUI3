@@ -49,10 +49,11 @@
                         <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE774;" /></toolkit:SettingsCard.HeaderIcon>
                         <TextBox x:Name="BaseUrl" Width="{StaticResource FieldWidth}" TextChanged="Text_Changed" Tag="api.base_url" />
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard x:Uid="SettingsModel">
+                    <toolkit:SettingsCard x:Name="ModelCard" x:Uid="SettingsModel">
                         <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE945;" /></toolkit:SettingsCard.HeaderIcon>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <AutoSuggestBox x:Name="Model" Width="{StaticResource FieldWidth}" TextChanged="Model_TextChanged" />
+                            <AutoSuggestBox x:Name="Model" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" TextMemberPath="Id"
+                                            TextChanged="Model_TextChanged" SuggestionChosen="Model_SuggestionChosen" />
                             <Button x:Name="FetchModels" x:Uid="SettingsFetchModels" Click="FetchModels_Click" />
                         </StackPanel>
                     </toolkit:SettingsCard>
@@ -65,6 +66,23 @@
                             <Button x:Name="CheckLlm" x:Uid="SettingsCheckLlmButton" Click="CheckLlm_Click" />
                         </StackPanel>
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsExpander x:Name="OpenRouterOptions" x:Uid="SettingsOpenRouter">
+                        <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE8AB;" /></toolkit:SettingsExpander.HeaderIcon>
+                        <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard x:Uid="SettingsFallbackModels">
+                                <TextBox x:Name="FallbackModels" Width="{StaticResource FieldWidth}" TextChanged="Fallbacks_Changed" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard x:Uid="SettingsProviderSort">
+                                <ComboBox x:Name="ProviderSort" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" SelectionChanged="Choice_Changed" Tag="api.openrouter.sort" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard x:Uid="SettingsDenyDataCollection">
+                                <ToggleSwitch x:Name="DenyDataCollection" Toggled="Toggle_Changed" Tag="api.openrouter.deny_data_collection" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard x:Uid="SettingsReasoningEffort">
+                                <ComboBox x:Name="ReasoningEffort" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" SelectionChanged="Choice_Changed" Tag="api.openrouter.reasoning_effort" />
+                            </toolkit:SettingsCard>
+                        </toolkit:SettingsExpander.Items>
+                    </toolkit:SettingsExpander>
 
                     <!-- Recognition -->
                     <TextBlock x:Uid="SettingsRecognition" Style="{StaticResource GroupHeader}" />

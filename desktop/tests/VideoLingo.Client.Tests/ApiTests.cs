@@ -27,6 +27,33 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task OpenRouter_details_credits_and_cost_are_read()
+    {
+        var handler = new FakeHandler((request, _) => FakeHandler.Json(request.RequestUri!.AbsolutePath switch
+        {
+            "/settings/llm-models" => """
+                {"models": ["a/m"], "details": [{"id": "a/m", "name": "M", "context_length": 128000,
+                 "prompt_price": 0.5, "completion_price": null, "json": true, "reasoning": false}]}
+                """,
+            "/settings/check-llm" => """
+                {"ok": true, "error": null, "credits": {"usage": 1.25, "limit": null, "limit_remaining": null, "is_free_tier": false}}
+                """,
+            _ => """
+                {"seq": 1, "run_id": null, "state": "idle", "active": false, "step": null, "step_index": -1,
+                 "total_steps": 0, "progress": 0, "detail": null, "error": null, "pause_message": null,
+                 "files": [], "transcribed": false, "subtitled": false, "llm_cost": 0.0123}
+                """,
+        }));
+        var api = FakeHandler.Api(handler);
+
+        var model = Assert.Single((await api.ModelListAsync()).Details!);
+        Assert.Equal((128000, 0.5, null, true), (model.ContextLength, model.PromptPrice, model.CompletionPrice, model.Json));
+        var credits = (await api.CheckLlmAsync()).Credits!;
+        Assert.Equal((1.25, null, null), (credits.Usage, credits.Limit, credits.LimitRemaining));
+        Assert.Equal(0.0123, (await api.StatusAsync()).LlmCost);
+    }
+
+    [Fact]
     public async Task Run_sends_snake_case_and_leaves_out_nulls()
     {
         var handler = new FakeHandler((_, _) => FakeHandler.Json("""{"accepted": true}""", HttpStatusCode.Accepted));

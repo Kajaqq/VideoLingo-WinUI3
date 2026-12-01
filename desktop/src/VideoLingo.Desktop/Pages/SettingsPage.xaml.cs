@@ -11,6 +11,9 @@ namespace VideoLingo.Desktop.Pages;
 
 public sealed record Choice(string Value, string Label);
 
+/// <summary>A model suggestion: the id goes into the box, the label (with price for OpenRouter) is shown.</summary>
+public sealed record ModelChoice(string Id, string Label);
+
 /// <summary>
 /// config.yaml settings for recognition, translation and subtitles (no dubbing in v1), saved together
 /// with PATCH /settings, plus the desktop app's own backend settings.
@@ -88,6 +91,12 @@ public sealed partial class SettingsPage : Page
             BaseUrl.Text = _doc.GetString("api.base_url");
             Model.Text = _doc.GetString("api.model");
             LlmJson.IsOn = _doc.GetBool("api.llm_support_json");
+            FallbackModels.Text = _doc.Get("api.openrouter.fallback_models") is System.Text.Json.Nodes.JsonArray fallbacks
+                ? string.Join(", ", fallbacks.Select(m => m?.ToString()).Where(m => !string.IsNullOrWhiteSpace(m)))
+                : "";
+            SetChoices(ProviderSort, "api.openrouter.sort", "", v => Loc.Get(v.Length == 0 ? "Sort_default" : $"Sort_{v}"));
+            DenyDataCollection.IsOn = _doc.GetBool("api.openrouter.deny_data_collection");
+            SetChoices(ReasoningEffort, "api.openrouter.reasoning_effort", "", v => Loc.Get(v.Length == 0 ? "Effort_default" : $"Effort_{v}"));
 
             var languages = _options!.RecognitionLanguages.Select(l => new Choice(l.Code, WithoutFlag(l.Label))).ToList();
             LanguageBox.ItemsSource = languages;
@@ -172,6 +181,20 @@ public sealed partial class SettingsPage : Page
         AzureKeyCard.Visibility = Show(mai && provider == "azure");
         AzureRegionCard.Visibility = Show(mai && provider == "azure");
         BurnOptions.Visibility = Show(_doc.GetBool("burn_subtitles", true));
+        OpenRouterOptions.Visibility = Show(IsOpenRouter(_doc.GetString("api.base_url")));
+        UpdateModelInfo();
+    }
+
+    /// <summary>The same check as is_openrouter() in core/utils/ask_gpt.py.</summary>
+    private static bool IsOpenRouter(string baseUrl)
+    {
+        var text = baseUrl.Trim();
+        if (!text.Contains("//"))
+            text = "https://" + text;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
+            return false;
+        var host = uri.Host.ToLowerInvariant();
+        return host == "openrouter.ai" || host.EndsWith(".openrouter.ai", StringComparison.Ordinal);
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -245,15 +268,63 @@ public sealed partial class SettingsPage : Page
             Change("whisper.language", choice.Value);
     }
 
-    private List<string> _models = [];
+    private List<ModelChoice> _models = [];
+    private Dictionary<string, ModelDetail> _details = new();
 
     private void Model_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
         if (args.Reason == AutoSuggestionBoxTextChangeReason.ProgrammaticChange)
             return;
         if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
-            sender.ItemsSource = _models.Where(m => m.Contains(sender.Text, StringComparison.OrdinalIgnoreCase)).Take(50).ToList();
+            sender.ItemsSource = _models.Where(m => m.Label.Contains(sender.Text, StringComparison.OrdinalIgnoreCase)).Take(50).ToList();
         Change("api.model", sender.Text.Trim());
+    }
+
+    /// <summary>A chosen OpenRouter model sets JSON mode to what its providers support.</summary>
+    private void Model_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is ModelChoice choice && _details.TryGetValue(choice.Id, out var detail) && LlmJson.IsOn != detail.Json)
+            LlmJson.IsOn = detail.Json;
+    }
+
+    private void UpdateModelInfo()
+    {
+        if (FindModel(_doc.GetString("api.model")) is { } detail)
+            ModelCard.Description = Describe(detail);
+        else
+            ModelCard.ClearValue(CommunityToolkit.WinUI.Controls.SettingsCard.DescriptionProperty);
+    }
+
+    /// <summary>The listed model of an id; routing suffixes such as ":nitro" are not listed separately (":free" is).</summary>
+    private ModelDetail? FindModel(string id)
+    {
+        if (_details.TryGetValue(id, out var detail))
+            return detail;
+        var colon = id.LastIndexOf(':');
+        return colon > 0 && _details.TryGetValue(id[..colon], out detail) ? detail : null;
+    }
+
+    private static string Price(double? price) => price switch
+    {
+        null => "?",
+        0 => Loc.Get("ModelFree"),
+        _ => price.Value.ToString(price < 0.1 ? "$0.###" : "$0.00", System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    private static string Describe(ModelDetail model)
+    {
+        var parts = new List<string> { Loc.Format("ModelPrice", Price(model.PromptPrice), Price(model.CompletionPrice)) };
+        if (model.ContextLength is { } context)
+            parts.Add(Loc.Format("ModelContext", context >= 1000 ? $"{context / 1000}K" : context.ToString()));
+        if (!model.Json)
+            parts.Add(Loc.Get("ModelNoJson"));
+        return string.Join(" · ", parts);
+    }
+
+    private void Fallbacks_Changed(object sender, TextChangedEventArgs e)
+    {
+        var models = FallbackModels.Text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Change("api.openrouter.fallback_models", new System.Text.Json.Nodes.JsonArray(models.Select(m => (System.Text.Json.Nodes.JsonNode?)m).ToArray()));
     }
 
     private void Color_Changed(ColorPicker sender, ColorChangedEventArgs args)
@@ -343,7 +414,7 @@ public sealed partial class SettingsPage : Page
             var result = await api.CheckLlmAsync();
             StatusBar.Severity = result.Ok ? InfoBarSeverity.Success : InfoBarSeverity.Error;
             StatusBar.Title = result.Ok ? Loc.Get("SettingsCheckOk") : Loc.Get("SettingsCheckFailed");
-            StatusBar.Message = result.Error ?? "";
+            StatusBar.Message = result.Error ?? (result.Credits is { } credits ? DescribeCredits(credits) : "");
             StatusBar.IsOpen = true;
         }
         catch (Exception ex)
@@ -357,6 +428,14 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private static string DescribeCredits(OpenRouterCredits credits)
+    {
+        var used = Price(credits.Usage ?? 0);
+        return credits.LimitRemaining is { } remaining
+            ? Loc.Format("CreditsRemaining", Price(remaining), used)
+            : Loc.Format("CreditsUsed", used);
+    }
+
     private async void FetchModels_Click(object sender, RoutedEventArgs e)
     {
         if (!await SaveAsync() || Services.Backend.Api is not { } api)
@@ -364,7 +443,12 @@ public sealed partial class SettingsPage : Page
         FetchModels.IsEnabled = false;
         try
         {
-            _models = (await api.LlmModelsAsync()).ToList();
+            var list = await api.ModelListAsync();
+            _details = (list.Details ?? []).ToDictionary(m => m.Id);
+            _models = _details.Count > 0
+                ? list.Details!.Select(m => new ModelChoice(m.Id, $"{m.Id}  ({Loc.Format("ModelPrice", Price(m.PromptPrice), Price(m.CompletionPrice))})")).ToList()
+                : list.Models.Select(m => new ModelChoice(m, m)).ToList();
+            UpdateModelInfo();
             if (_models.Count == 0)
             {
                 ShowStatus(InfoBarSeverity.Warning, Loc.Get("SettingsNoModels"), null);

@@ -43,7 +43,8 @@ public sealed record StatusInfo(
     string? PauseMessage,
     IReadOnlyList<string> Files,
     bool Transcribed,
-    bool Subtitled);
+    bool Subtitled,
+    double? LlmCost = null);
 
 public sealed record InputInfo(string? Kind, string? Media, string? Subtitles, string? Error);
 
@@ -63,7 +64,16 @@ public sealed record SettingOptions(
     IReadOnlyList<string> VideoFormats,
     IReadOnlyList<string> AudioFormats);
 
-public sealed record CheckLlmResult(bool Ok, string? Error);
+public sealed record CheckLlmResult(bool Ok, string? Error, OpenRouterCredits? Credits = null);
+
+/// <summary>Usage and limit of an OpenRouter key, in USD; Limit is null for a key without a limit.</summary>
+public sealed record OpenRouterCredits(double? Usage, double? Limit, double? LimitRemaining, bool? IsFreeTier);
+
+/// <summary>An OpenRouter model: prices in USD per million tokens (null when unknown).</summary>
+public sealed record ModelDetail(string Id, string Name, int? ContextLength, double? PromptPrice,
+    double? CompletionPrice, bool Json, bool Reasoning);
+
+public sealed record ModelList(List<string> Models, List<ModelDetail>? Details = null);
 
 public sealed record Term(string Src, string Tgt, string Note);
 

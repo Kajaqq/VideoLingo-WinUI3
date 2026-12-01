@@ -25,6 +25,8 @@ public sealed partial class TaskState : ObservableObject
     [ObservableProperty] public partial string? Error { get; private set; }
     [ObservableProperty] public partial bool Transcribed { get; private set; }
     [ObservableProperty] public partial bool Subtitled { get; private set; }
+    /// <summary>LLM cost of the current run in USD, when the server reports it (OpenRouter).</summary>
+    [ObservableProperty] public partial double? LlmCost { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<string> Files { get; private set; } = [];
     [ObservableProperty] public partial bool Connected { get; private set; }
 
@@ -213,6 +215,9 @@ public sealed partial class TaskState : ObservableObject
                 Progress = e.GetDouble("overall");
                 Detail = e.GetString("detail");
                 return;
+            case "cost":
+                LlmCost = e.GetDouble("cost");
+                return;
         }
     }
 
@@ -231,6 +236,7 @@ public sealed partial class TaskState : ObservableObject
         Error = status.Error;
         Transcribed = status.Transcribed;
         Subtitled = status.Subtitled;
+        LlmCost = status.LlmCost;
         if (!Files.SequenceEqual(status.Files))
             Files = status.Files;
         RaiseDerived();

@@ -71,7 +71,10 @@ public sealed class VideoLingoApi(HttpClient http)
         SendAsync<CheckLlmResult>(HttpMethod.Post, "settings/check-llm", null, ct);
 
     public async Task<IReadOnlyList<string>> LlmModelsAsync(CancellationToken ct = default) =>
-        (await GetAsync<ModelList>("settings/llm-models", ct)).Models;
+        (await ModelListAsync(ct)).Models;
+
+    /// <summary>Model names, plus price, context and JSON support for OpenRouter.</summary>
+    public Task<ModelList> ModelListAsync(CancellationToken ct = default) => GetAsync<ModelList>("settings/llm-models", ct);
 
     public async Task<string?> DetectAzureRegionAsync(CancellationToken ct = default) =>
         (await SendAsync<RegionResult>(HttpMethod.Post, "settings/detect-azure-region", null, ct)).Region;
@@ -94,7 +97,6 @@ public sealed class VideoLingoApi(HttpClient http)
     // plumbing
     // ------------
 
-    private sealed record ModelList(List<string> Models);
     private sealed record StepList(List<string> Steps);
     private sealed record RegionResult(string? Region);
 

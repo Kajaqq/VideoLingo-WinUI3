@@ -277,4 +277,33 @@
   <data name="Track_trans_src" xml:space="preserve"><value>Bilingual (translation on top)</value></data>
   <data name="Track_trans" xml:space="preserve"><value>Translation</value></data>
   <data name="Track_src" xml:space="preserve"><value>Source</value></data>
+  <!-- OpenRouter -->
+  <data name="ProcessCost" xml:space="preserve"><value>LLM cost: ${0:0.0000}</value></data>
+  <data name="SettingsOpenRouter.Header" xml:space="preserve"><value>OpenRouter</value></data>
+  <data name="SettingsOpenRouter.Description" xml:space="preserve"><value>Used when the base URL is openrouter.ai. Empty values keep OpenRouter's defaults.</value></data>
+  <data name="SettingsFallbackModels.Header" xml:space="preserve"><value>Fallback models</value></data>
+  <data name="SettingsFallbackModels.Description" xml:space="preserve"><value>Tried in order when the model fails or is unavailable. Separate them with commas.</value></data>
+  <data name="SettingsProviderSort.Header" xml:space="preserve"><value>Provider order</value></data>
+  <data name="SettingsProviderSort.Description" xml:space="preserve"><value>Which providers of the model OpenRouter tries first.</value></data>
+  <data name="SettingsDenyDataCollection.Header" xml:space="preserve"><value>Deny data collection</value></data>
+  <data name="SettingsDenyDataCollection.Description" xml:space="preserve"><value>Only use providers that do not store or train on your prompts.</value></data>
+  <data name="SettingsReasoningEffort.Header" xml:space="preserve"><value>Reasoning effort</value></data>
+  <data name="SettingsReasoningEffort.Description" xml:space="preserve"><value>For reasoning models. Lower is faster and cheaper; translation rarely needs much.</value></data>
+  <data name="Sort_default" xml:space="preserve"><value>OpenRouter default</value></data>
+  <data name="Sort_price" xml:space="preserve"><value>Lowest price</value></data>
+  <data name="Sort_throughput" xml:space="preserve"><value>Highest throughput</value></data>
+  <data name="Sort_latency" xml:space="preserve"><value>Lowest latency</value></data>
+  <data name="Effort_default" xml:space="preserve"><value>Model default</value></data>
+  <data name="Effort_none" xml:space="preserve"><value>None</value></data>
+  <data name="Effort_minimal" xml:space="preserve"><value>Minimal</value></data>
+  <data name="Effort_low" xml:space="preserve"><value>Low</value></data>
+  <data name="Effort_medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Effort_high" xml:space="preserve"><value>High</value></data>
+  <data name="Effort_xhigh" xml:space="preserve"><value>Extra high</value></data>
+  <data name="ModelFree" xml:space="preserve"><value>free</value></data>
+  <data name="ModelPrice" xml:space="preserve"><value>{0} in / {1} out per million tokens</value></data>
+  <data name="ModelContext" xml:space="preserve"><value>{0} context</value></data>
+  <data name="ModelNoJson" xml:space="preserve"><value>no JSON mode</value></data>
+  <data name="CreditsRemaining" xml:space="preserve"><value>Remaining credit: {0} (used {1}).</value></data>
+  <data name="CreditsUsed" xml:space="preserve"><value>Used {0}; this key has no credit limit.</value></data>
 </root>

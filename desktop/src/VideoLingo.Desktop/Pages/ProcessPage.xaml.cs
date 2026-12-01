@@ -16,6 +16,10 @@ public sealed partial class ProcessPage : Page
     public ProcessPage()
     {
         InitializeComponent();
+        // Icon-and-text buttons get no accessible name from their content
+        foreach (var (button, key) in new[] { (SubtitlesButton, "ProcessSubtitles"), (TranscribeButton, "ProcessTranscribe"),
+                     (PauseButton, "ProcessPause"), (ResumeButton, "ProcessResume"), (StopButton, "ProcessStop") })
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, Loc.Get(key + "/Text"));
         NavigationCacheMode = NavigationCacheMode.Required;
         StepsList.ItemsSource = Work.Steps;
         LogList.ItemsSource = Services.Log.Lines;
@@ -97,6 +101,7 @@ public sealed partial class ProcessPage : Page
                 _ => "",
             };
         DetailText.Text = Work.Detail ?? "";
+        CostText.Text = Work.LlmCost is { } cost ? Loc.Format("ProcessCost", cost) : "";
     }
 
     // ------------

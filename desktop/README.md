@@ -28,7 +28,7 @@ desktop/
 ## Build, test, run
 
 ```powershell
-dotnet build desktop/VideoLingo.Desktop.sln
+dotnet build desktop/src/VideoLingo.Desktop
 dotnet test desktop/tests/VideoLingo.Client.Tests
 desktop/src/VideoLingo.Desktop/bin/Debug/net10.0-windows10.0.19041.0/win-x64/VideoLingo.exe
 ```
@@ -66,10 +66,10 @@ publishing, because an unpackaged publish leaves it out and the app does not sta
 | Page | What it does |
 |---|---|
 | Project | Shows the current input. Opens a video or audio file, a URL (yt-dlp) or an SRT; optional own subtitles. Archives or replaces existing output. |
-| Process | Generate subtitles or transcribe only, with steps, progress, live log, and Pause/Resume/Stop/Retry. |
+| Process | Generate subtitles or transcribe only, with steps, progress, live log, Pause/Resume/Stop/Retry, and the LLM cost of the run when the server reports it (OpenRouter). |
 | Review | Edits the terminology and the translated lines at the two pause checkpoints, then continues. |
 | Results | Plays the input with the bilingual, translation or source subtitles, with a cue list that follows playback. Also saves a track as SRT, opens the subtitle video and the output folder, and archives. |
-| Settings | LLM, recognition, translation and subtitle settings, saved to `config.yaml` through `PATCH /settings`. |
+| Settings | LLM, recognition, translation and subtitle settings, saved to `config.yaml` through `PATCH /settings`. With an OpenRouter base URL: model prices, remaining credit, and fallback models, provider order, data collection and reasoning effort. |
 
 Settings are written through the API, which keeps the comments in `config.yaml`. If the file
 changed in the meantime (for example from the Streamlit page), the save is refused and the app

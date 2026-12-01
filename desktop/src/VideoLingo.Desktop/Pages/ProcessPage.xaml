@@ -86,7 +86,10 @@
                 <TextBlock x:Name="PercentText" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Grid>
             <ProgressBar x:Name="Progress" Maximum="1" />
-            <TextBlock x:Name="DetailText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Grid>
+                <TextBlock x:Name="DetailText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="CostText" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
         </StackPanel>
 
         <!-- Steps and log -->
