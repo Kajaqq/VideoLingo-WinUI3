@@ -23,9 +23,9 @@ _configure_utf8_console()
 
 from core.pipeline import get_steps
 from core.task_runner import TaskRunner
-from core.utils.config_utils import load_key, update_key
+from core.utils.config_utils import ConfigConflict, load_config, load_key, update_key, update_keys
 
-app = FastAPI(title="VideoLingo", description="One operation at a time, using config.yaml and output/.")
+app =FastAPI(title="VideoLingo", description="One operation at a time, using config.yaml and output/.")
 runner = TaskRunner()
 operation_lock = Lock()
 OUTPUT = Path("output")
@@ -44,6 +44,12 @@ class RunRequest(BaseModel):
     dubbing: bool = False
     target_language: str | None = Field(default=None, min_length=1)
     source_language: str | None = Field(default=None, min_length=1)
+
+
+class SettingsPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: str = Field(min_length=1, description="The version from GET /settings; a stale one returns 409")
+    changes: dict[str, object] = Field(min_length=1, description="Dotted keys, as in config.yaml, mapped to new values")
 
 
 def require_idle():
@@ -183,6 +189,77 @@ def stop():
     with operation_lock:
         runner.stop()
         return {"state": runner.state}
+
+
+# ------------
+# settings
+# ------------
+
+def addable_keys():
+    """Settings the UI adds to a config.yaml written before they existed, with an example value for the type."""
+    from core.utils.subtitle_style import DEFAULT_STYLE, BURN_MODE_KEYS
+    keys = {
+        "whisper.backend": "qwen", "whisper.mai_provider": "azure", "whisper.mai_api_key": "",
+        "whisper.mai_region": "", "whisper.mai_openrouter_api_key": "",
+        "translation_style": "", "pause_after_translate": False, "subtitle.target_multiplier": 1.0,
+    }
+    keys.update({key: default for key, default in BURN_MODE_KEYS.values()})
+    keys.update({f"subtitle.style.{kind}.{key}": value
+                 for kind, style in DEFAULT_STYLE.items() for key, value in style.items()})
+    return keys
+
+
+def is_secret(name):
+    return name == "key" or name.endswith(("_key", "token"))
+
+
+def masked_settings(data, prefix="", secrets=None):
+    """Plain JSON of the config with secret values replaced by None; secrets maps their keys to whether they are set."""
+    secrets = {} if secrets is None else secrets
+    if isinstance(data, dict):
+        plain = {}
+        for name, value in data.items():
+            key = f"{prefix}{name}"
+            if is_secret(str(name)) and not isinstance(value, (dict, list)):
+                secrets[key] = bool(value)
+                plain[name] = None
+            else:
+                plain[name] = masked_settings(value, key + ".", secrets)[0]
+        return plain, secrets
+    if isinstance(data, list):
+        return [masked_settings(value, prefix, secrets)[0] for value in data], secrets
+    for kind in (bool, int, float, str):
+        if isinstance(data, kind):
+            return kind(data), secrets
+    return data, secrets
+
+
+def settings_response():
+    data, version = load_config()
+    settings, secrets = masked_settings(data)
+    return {"version": version, "settings": settings, "secrets": secrets}
+
+
+@app.get("/settings")
+def get_settings():
+    """config.yaml as JSON. Secret values are null; `secrets` says which of them are set."""
+    return settings_response()
+
+
+@app.patch("/settings")
+def patch_settings(request: SettingsPatch):
+    """Change several settings at once: all or nothing, only while no operation is active."""
+    with operation_lock:
+        require_idle()
+        try:
+            update_keys(request.changes, expected_version=request.version, addable=addable_keys())
+        except ConfigConflict as exc:
+            raise HTTPException(409, "config.yaml changed since it was read; GET /settings and retry.") from exc
+        except KeyError as exc:
+            raise HTTPException(422, exc.args[0]) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return settings_response()
 
 
 @app.get("/files/{name}")

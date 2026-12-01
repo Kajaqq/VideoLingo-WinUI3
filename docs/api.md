@@ -60,6 +60,28 @@ GET /files/trans.srt
 POST /archive
 ```
 
+## Settings
+
+```http
+GET /settings
+PATCH /settings
+{"version": "<version from GET>", "changes": {"api.model": "model-b", "max_workers": 2}}
+```
+
+`GET /settings` returns `config.yaml` as JSON with a `version` (SHA-256 of the file). Secret
+values (keys named `key`, `*_key` or `*token`) are `null`; `secrets` maps each of them to
+whether it is set. `PATCH /settings` changes several dotted keys, the names used in
+`config.yaml`, in one write: all or nothing, comments kept. It returns the same shape as `GET`.
+
+- `409` while an operation is active, or when `version` is stale (the file changed since it
+  was read, e.g. by the UI or by hand): read again and retry.
+- `422` for an unknown key or a value of another type than the current one (`true` for a
+  boolean, a number for a number, a string for a string). Settings that the UI adds to an
+  older `config.yaml` (`whisper.backend`, `whisper.mai_*`, `translation_style`,
+  `pause_after_translate`, `subtitle.*_video_subtitles`, `subtitle.target_multiplier`,
+  `subtitle.style.*`) may be missing from the file and are then added.
+- Send only the keys that changed; masked secrets are never sent back.
+
 ## Existing subtitles
 
 To translate subtitles that you already have, pass an SRT file (UTF-8). They are used instead

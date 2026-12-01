@@ -1,4 +1,6 @@
 from ruamel.yaml import YAML
+import hashlib
+import os
 import threading
 import unicodedata
 
@@ -57,7 +59,94 @@ def update_key(key, new_value, add_missing=False):
             return True
         else:
             raise KeyError(f"Key '{keys[-1]}' not found in configuration")
-        
+
+
+# -----------------------
+# batched, versioned updates (local API)
+# -----------------------
+
+class ConfigConflict(Exception):
+    """config.yaml changed since the version the caller read."""
+
+
+def _version(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_config():
+    """(data, version) from one read of config.yaml; version is the SHA-256 of its bytes."""
+    with lock:
+        with open(CONFIG_PATH, 'rb') as file:
+            raw = file.read()
+    return yaml.load(raw.decode('utf-8')), _version(raw)
+
+
+def _check_type(key, current, value):
+    if current is None:
+        return value
+    if isinstance(current, bool):
+        ok = isinstance(value, bool)
+    elif isinstance(current, int):
+        ok = isinstance(value, int) and not isinstance(value, bool)
+    elif isinstance(current, float):
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+        value = float(value) if ok else value
+    elif isinstance(current, str):
+        ok = isinstance(value, str)
+        # Keep the quoting style of the file ('...' stays '...')
+        value = type(current)(value) if ok and type(current) is not str else value
+    elif isinstance(current, list):
+        ok = isinstance(value, list)
+    elif isinstance(current, dict):
+        ok = isinstance(value, dict)
+    else:
+        ok = type(value) is type(current)
+    if not ok:
+        raise ValueError(f"'{key}' expects {type(current).__name__}, got {type(value).__name__}")
+    return value
+
+
+def update_keys(changes, expected_version=None, addable=None):
+    """Apply {dotted_key: value} with one atomic write, all or nothing; returns the new version.
+
+    A key must exist, unless it is in `addable` ({dotted_key: example value}), whose missing
+    parents are created too. Values must have the type of the current (or example) value.
+    """
+    addable = addable or {}
+    with lock:
+        with open(CONFIG_PATH, 'rb') as file:
+            raw = file.read()
+        if expected_version is not None and _version(raw) != expected_version:
+            raise ConfigConflict("config.yaml changed since it was read")
+        data = yaml.load(raw.decode('utf-8'))
+
+        for key, value in changes.items():
+            keys = key.split('.')
+            current = data
+            for k in keys[:-1]:
+                if isinstance(current, dict) and k not in current and key in addable:
+                    current[k] = {}
+                if not isinstance(current, dict) or not isinstance(current.get(k), dict):
+                    raise KeyError(f"Key '{key}' not found in configuration")
+                current = current[k]
+            if keys[-1] in current:
+                value = _check_type(key, current[keys[-1]], value)
+            elif key in addable:
+                value = _check_type(key, addable[key], value)
+            else:
+                raise KeyError(f"Key '{key}' not found in configuration")
+            current[keys[-1]] = value
+            if key == "whisper.language" and value != "auto":
+                current["detected_language"] = value
+
+        tmp = CONFIG_PATH + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as file:
+            yaml.dump(data, file)
+        os.replace(tmp, CONFIG_PATH)
+        with open(CONFIG_PATH, 'rb') as file:
+            return _version(file.read())
+
+
 # basic utils
 def get_source_language():
     whisper = load_key("whisper")
