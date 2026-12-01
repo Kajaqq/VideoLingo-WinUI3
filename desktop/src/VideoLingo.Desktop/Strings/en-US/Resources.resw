@@ -117,6 +117,35 @@
   <data name="ProcessStopConfirm" xml:space="preserve"><value>Stop</value></data>
   <data name="StepNumber" xml:space="preserve"><value>Step {0}</value></data>
 
+  <!-- Review page -->
+  <data name="ReviewTitle.Text" xml:space="preserve"><value>Review</value></data>
+  <data name="ReviewReload.Content" xml:space="preserve"><value>Reload</value></data>
+  <data name="ReviewSave.Content" xml:space="preserve"><value>Save</value></data>
+  <data name="ReviewContinue.Content" xml:space="preserve"><value>Save and continue</value></data>
+  <data name="ReviewTermsTab.Text" xml:space="preserve"><value>Terminology</value></data>
+  <data name="ReviewTranslationTab.Text" xml:space="preserve"><value>Translation</value></data>
+  <data name="ReviewTheme.Header" xml:space="preserve"><value>Theme (summary given to the translator)</value></data>
+  <data name="ReviewTermSource.Text" xml:space="preserve"><value>SOURCE TERM</value></data>
+  <data name="ReviewTermTarget.Text" xml:space="preserve"><value>TRANSLATION</value></data>
+  <data name="ReviewTermNote.Text" xml:space="preserve"><value>NOTE</value></data>
+  <data name="ReviewAddTerm.Text" xml:space="preserve"><value>Add term</value></data>
+  <data name="ReviewSearch.PlaceholderText" xml:space="preserve"><value>Search source or translation</value></data>
+  <data name="ReviewChangedOnly.OnContent" xml:space="preserve"><value>Changed lines only</value></data>
+  <data name="ReviewChangedOnly.OffContent" xml:space="preserve"><value>All lines</value></data>
+  <data name="ReviewRowCount" xml:space="preserve"><value>{0} of {1} lines</value></data>
+  <data name="ReviewChangedLines" xml:space="preserve"><value>{0} line(s) changed</value></data>
+  <data name="ReviewTermsChanged" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="ReviewNoTerms" xml:space="preserve"><value>No terminology yet. It is made during "Summarization and multi-step translation"; turn on "Review terminology before translating" in the settings to stop here.</value></data>
+  <data name="ReviewNoTranslation" xml:space="preserve"><value>No translation yet. Turn on "Review the translation" in the settings to stop here after translating.</value></data>
+  <data name="ReviewAtTerms" xml:space="preserve"><value>The task is waiting. Edit the terms the translator must use, then Save and continue.</value></data>
+  <data name="ReviewAtTranslation" xml:space="preserve"><value>The task is waiting. Edit translated lines, then Save and continue. The source lines and their number stay as they are.</value></data>
+  <data name="ReviewReadOnly" xml:space="preserve"><value>A task is running, so these files can't be saved now. They can be edited at their pause, or when nothing runs.</value></data>
+  <data name="ReviewSaveFailed" xml:space="preserve"><value>Not saved.</value></data>
+  <data name="ReviewEmptyLine" xml:space="preserve"><value>Line {0} has no translation.</value></data>
+  <data name="ReviewDiscardTitle" xml:space="preserve"><value>Discard your edits?</value></data>
+  <data name="ReviewDiscardMessage" xml:space="preserve"><value>Reloading replaces the unsaved edits with the saved files.</value></data>
+  <data name="ReviewDiscard" xml:space="preserve"><value>Discard and reload</value></data>
+
   <!-- Settings page -->
   <data name="SettingsTitle.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsSave.Content" xml:space="preserve"><value>Save</value></data>
