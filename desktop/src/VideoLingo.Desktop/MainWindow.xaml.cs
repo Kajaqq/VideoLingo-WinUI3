@@ -114,7 +114,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>The installer asks questions, so it runs in a terminal the user can see.</summary>
+    /// <summary>The first install downloads several GB, so it runs in a terminal where the user sees its progress.</summary>
     private void OpenInstallTerminal()
     {
         var repo = Services.Backend.Repo ?? Services.Settings.ResolveRepo();
@@ -123,7 +123,7 @@ public sealed partial class MainWindow : Window
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
         {
             FileName = "cmd.exe",
-            Arguments = "/k uv run --python 3.12 setup_env.py",
+            Arguments = "/k uv run start.py --install",
             WorkingDirectory = repo,
             UseShellExecute = true,
         });

@@ -74,7 +74,7 @@ def test_offline_check_never_downloads(tmp_path, monkeypatch):
     monkeypatch.setattr(run, 'get_or_fetch_platform_executables_else_raise',
                         lambda: pytest.fail('An import or health check must not download'))
     assert runtime.configure_ffmpeg() is None
-    with pytest.raises(RuntimeError, match='installer.py'):
+    with pytest.raises(RuntimeError, match='uv run start.py'):
         runtime.configure_ffmpeg(required=True)
 
 

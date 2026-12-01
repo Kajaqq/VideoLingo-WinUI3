@@ -9,11 +9,12 @@ For how the system works (stages, backends, data contracts, API endpoints), read
 ## Commands
 
 ```bash
-uv run start.py            # set up env if needed, launch Streamlit UI (port 8501)
+uv run start.py            # uv sync, fetch FFmpeg, launch Streamlit UI (port 8501)
 uv run start.py --api      # local FastAPI server (http://127.0.0.1:8000/docs)
-uv run start.py --check    # environment health check
-python -m pytest -q                                # offline test suite (needs app deps + FFmpeg)
-python -m pytest -q tests/test_api.py -k status    # single file / single test
+uv run start.py --check    # environment health check (installs nothing)
+uv run start.py --install  # sync the environment (uv sync) and fetch FFmpeg, no launch
+uv run --no-sync pytest -q                         # offline test suite (after start.py has synced)
+uv run --no-sync pytest -q tests/test_api.py -k status   # single file / single test
 ```
 
 Desktop app (Windows, .NET 10 SDK; no Python needed for its tests):
@@ -27,6 +28,7 @@ dotnet publish desktop/src/VideoLingo.Desktop -p:PublishProfile=win-x64   # self
 - No linter or formatter is configured.
 - `tests/test_pipeline_integration.py` is a real end-to-end run that spends API credits. It is skipped unless `VIDEOLINGO_TEST_AUDIO` and `VIDEOLINGO_TEST_API_KEY` are set. Don't run it unless asked.
 - Tests must stay offline (mock network/LLM/TTS, write media into pytest temp dirs) and pass on Windows too.
+- Use `--no-sync` with `uv run` for anything but `start.py`: a plain `uv run` syncs the default `cu128` group and would swap a CPU-only PyTorch for the CUDA one.
 
 ## Rules that are easy to break
 
@@ -37,7 +39,8 @@ dotnet publish desktop/src/VideoLingo.Desktop -p:PublishProfile=win-x64   # self
 - **Never swallow `StopTask`.** Long loops should call `TaskRunner.check_cancel()`. Broad `except Exception` blocks must let `StopTask` through (as `@except_handler` does), or Stop/Pause stops working.
 - **LLM answers are cached.** `core/utils/ask_gpt.py` caches by prompt in `output/gpt_log/`. An unchanged prompt replays the old answer, so clear `output/gpt_log/` when testing LLM-side changes. Prompts live in `core/prompts.py`.
 - **Config goes through `core/utils/config_utils.py`** (`load_key`, `load_key_or`, `update_key`). It holds a lock and preserves comments in `config.yaml`. Don't write the YAML directly.
-- **Keep package `__init__` imports lazy.** `core/__init__.py` and `core/utils/__init__.py` defer heavy imports so the installer can import them before dependencies exist.
+- **Dependencies live in `pyproject.toml` + `uv.lock`.** Run `uv lock` after changing a pin and commit both. PyTorch for Windows/Linux comes from the default `cu128` group or the `cpu` extra (they conflict); WhisperX is the `whisperx` extra. `start.py` picks the flags and syncs with `--inexact`, so spaCy models downloaded at runtime survive. `env_check.py` does what uv can't: FFmpeg download, Linux CJK fonts, health checks.
+- **Keep package `__init__` imports lazy.** `core/__init__.py` and `core/utils/__init__.py` defer heavy imports so `env_check.py` and partial environments can import them before every dependency is installed.
 - **New TTS method** needs a module in `core/tts_backend/`, a branch in `tts_main.py`, and an entry in `PROVIDERS` in `core/st_utils/tts_settings.py`.
 - **Spreadsheet cells** in intermediate `.xlsx` files are parsed with `parse_task_literal()` (`core/utils/task_literals.py`), never `eval`.
 - **Joining words** uses `join_words()` / `get_joiner()` from `config_utils.py`, because zh, yue, ja, th, lo, km, my and bo have no spaces.

@@ -57,7 +57,7 @@ def configure_ffmpeg(*, download=False, required=False):
             raise FileNotFoundError(f"FFmpeg/ffprobe pair missing in {directory}")
     except (ImportError, OSError) as exc:
         if required or download or override:
-            raise RuntimeError("FFmpeg runtime is not ready. Run python installer.py to install it automatically. "
+            raise RuntimeError("FFmpeg runtime is not ready. Run uv run start.py to install it automatically. "
                                f"Details: {exc}") from exc
         return None
     paths = os.environ.get("PATH", "").split(os.pathsep)

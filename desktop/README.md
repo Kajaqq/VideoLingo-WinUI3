@@ -51,7 +51,7 @@ publishing, because an unpackaged publish leaves it out and the app does not sta
 - **Start:** `uv run start.py --check`, then `uv run start.py --api --port 0`. The server picks
   a free port and prints `VIDEOLINGO_API_READY port=N`. The app then checks `GET /health` for API
   level 2 or newer. If the environment is not installed yet, the app offers to open a terminal
-  that runs the installer.
+  that runs `uv run start.py --install`.
 - **Python override:** set `VIDEOLINGO_PYTHON` to a Python executable (or set the Python path
   in the app settings) to skip `uv` and run `api.py --port 0` with it directly.
 - **Security:** each start uses a random `VIDEOLINGO_API_TOKEN`, and the server accepts only

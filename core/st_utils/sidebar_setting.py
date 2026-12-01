@@ -215,14 +215,14 @@ def page_setting():
                 index=backends.index(configured_backend) if configured_backend in backends else 0,
                 format_func=lambda x: {
                     "qwen": t("Qwen3-ASR + ForcedAligner (default)"),
-                    "whisperx": t("WhisperX (manual install)"),
+                    "whisperx": t("WhisperX (optional install)"),
                 }[x],
             )
             if backend != configured_backend:
                 update_key("whisper.backend", backend, add_missing=True)
                 st.rerun()
             if backend == "whisperx" and importlib.util.find_spec("whisperx") is None:
-                st.warning(t("WhisperX is not installed. Follow the manual page (docs/pages/docs/whisperx-manual.en-US.md) and install the extra packages yourself, or set whisper.backend to qwen."))
+                st.warning(t("WhisperX is not installed. Run uv run start.py --whisperx to add it (docs/pages/docs/whisperx-manual.en-US.md), or set whisper.backend to qwen."))
         if runtime == "elevenlabs":
             config_input(t("ElevenLabs API"), "whisper.elevenlabs_api_key")
         elif runtime == "mai":

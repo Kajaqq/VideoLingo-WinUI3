@@ -188,9 +188,9 @@
   <data name="Runtime_mai" xml:space="preserve"><value>MAI-Transcribe-2</value></data>
   <data name="SettingsLocalBackend.Header" xml:space="preserve"><value>Local model</value></data>
   <data name="Backend_qwen" xml:space="preserve"><value>Qwen3-ASR + ForcedAligner (default)</value></data>
-  <data name="Backend_whisperx" xml:space="preserve"><value>WhisperX (manual install)</value></data>
+  <data name="Backend_whisperx" xml:space="preserve"><value>WhisperX (optional install)</value></data>
   <data name="SettingsWhisperxMissing.Title" xml:space="preserve"><value>WhisperX is not installed.</value></data>
-  <data name="SettingsWhisperxMissing.Message" xml:space="preserve"><value>Install its packages yourself (docs/pages/docs/whisperx-manual.en-US.md) or choose Qwen3-ASR.</value></data>
+  <data name="SettingsWhisperxMissing.Message" xml:space="preserve"><value>Run uv run start.py --whisperx in the VideoLingo folder (docs/pages/docs/whisperx-manual.en-US.md), or choose Qwen3-ASR.</value></data>
   <data name="SettingsElevenLabsKey.Header" xml:space="preserve"><value>ElevenLabs API key</value></data>
   <data name="SettingsMaiProvider.Header" xml:space="preserve"><value>MAI provider</value></data>
   <data name="MaiProvider_azure" xml:space="preserve"><value>Azure Speech</value></data>

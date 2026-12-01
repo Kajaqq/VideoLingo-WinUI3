@@ -215,10 +215,9 @@ be overwritten); move results elsewhere first if you want to keep multiple versi
 
 ## Tests (no model downloads)
 
-These commands use the project `.venv`. If you use a shared environment, replace `.venv`
-with its path in both commands.
+pytest and httpx are in the environment that `uv run start.py` syncs (the default `dev`
+group). `--no-sync` keeps uv from re-syncing, which would swap a CPU-only PyTorch back to cu128.
 
 ```bash
-uv pip install --python .venv pytest httpx
-uv run --python .venv pytest tests/test_api.py
+uv run --no-sync pytest tests/test_api.py
 ```

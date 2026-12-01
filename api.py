@@ -563,8 +563,12 @@ async def events(request: Request, after: int | None = None, follow: bool = True
 # ------------
 
 def app_version():
-    match = re.search(r"VERSION\s*=\s*['\"]([^'\"]+)", (ROOT / "setup.py").read_text(encoding="utf-8"))
-    return match.group(1) if match else None
+    import tomllib
+    try:
+        with open(ROOT / "pyproject.toml", "rb") as stream:
+            return tomllib.load(stream)["project"]["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
 
 
 @app.get("/health")

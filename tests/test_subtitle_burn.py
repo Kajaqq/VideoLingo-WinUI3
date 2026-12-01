@@ -41,7 +41,7 @@ def _plain():
 
 
 def _typesetter():
-    pytest.importorskip("uharfbuzz", reason="the subtitle typesetter needs uharfbuzz (requirements.txt)")
+    pytest.importorskip("uharfbuzz", reason="the subtitle typesetter needs uharfbuzz (pyproject.toml)")
     from core.utils import typeset
 
     if os.path.splitdrive(os.getcwd())[0].lower() != os.path.splitdrive(typeset.FONTS_DIR)[0].lower():
@@ -216,7 +216,7 @@ def test_the_typeset_subtitles_are_burnt_with_real_ffmpeg(workspace, monkeypatch
         pytest.skip("FFmpeg is required")
     listed = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
     if not re.search(r"^\s*\S+\s+ass\s", listed, re.MULTILINE):
-        pytest.skip("needs an ffmpeg with libass (python installer.py installs one)")
+        pytest.skip("needs an ffmpeg with libass (uv run start.py installs one)")
     _config(monkeypatch)
     filters = _burn(monkeypatch)
     assert len(filters) == 1 and ",ass=output/ass/subtitle/" in filters[0]

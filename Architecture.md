@@ -19,9 +19,9 @@ Its architecture follows five core principles:
 ```mermaid
 flowchart TD
     subgraph Launchers["Launchers & Deployment"]
-        L1["start.py / OneKeyStart.bat / launch.py"]
+        L1["start.py / OneKeyStart.bat"]
         L2["Dockerfile / VideoLingo_colab.ipynb"]
-        L3["setup_env.py / installer.py / runtime_libraries.py"]
+        L3["pyproject.toml + uv.lock / env_check.py / runtime_libraries.py"]
     end
 
     subgraph Interfaces["User & Automation Interfaces"]
@@ -105,11 +105,11 @@ flowchart TD
 
 | Path | Responsibility |
 |---|---|
-| `start.py`, `launch.py`, `OneKeyStart.bat` | Primary unified PEP 723 Python 3.12 launcher (`--api`, `--check`, UI default), pre-flight diagnostic launcher, and Windows one-click UTF-8 launcher |
+| `start.py`, `OneKeyStart.bat` | PEP 723 Python 3.12 launcher that runs `uv sync` and then the UI (default), `api.py` (`--api`), a check (`--check`) or only the install (`--install`); Windows one-click UTF-8 launcher that installs uv |
 | `st.py`, `.streamlit/config.toml` | Streamlit web application entrypoint and server/upload limits (`maxUploadSize = 4096`) |
 | `api.py` | Single-user local FastAPI REST server replacing legacy Excel batch processing |
-| `setup_env.py`, `installer.py`, `install.py`, `setup.py`, `runtime_libraries.py` | `uv`-based Python 3.12 environment bootstrap, 6-stage dependency installer/health checker, and managed `static-ffmpeg` / Windows DLL configuration |
-| `Dockerfile`, `VideoLingo_colab.ipynb` | CUDA container image (`cu128`/`cu126`) with pre-fetched CJK fonts and Google Colab + `pyngrok` notebook |
+| `pyproject.toml`, `uv.lock`, `env_check.py`, `runtime_libraries.py` | Dependencies (default `cu128` PyTorch group, `cpu` and `whisperx` extras) and their lock; post-sync FFmpeg download, Linux CJK fonts and health checks; managed `static-ffmpeg` / Windows DLL configuration |
+| `Dockerfile`, `VideoLingo_colab.ipynb` | CUDA container image (`cu128`, `uv sync --locked`) with pre-fetched CJK fonts and Google Colab + `pyngrok` notebook |
 | `config.yaml`, `custom_terms.xlsx` | Runtime settings (v3.2.0) and user-supplied domain terminology glossary |
 | `core/` | Pipeline definitions (`pipeline.py`), `TaskRunner` (`task_runner.py`), prompts (`prompts.py`), translation orchestration (`translate_lines.py`), and stage modules `_1_ytdlp.py` through `_12_dub_to_vid.py` |
 | `core/asr_backend/` | Audio preprocessing, `htdemucs` vocal separation, Silero VAD edge trimming, `.cache/asr/` caching, and Qwen3-ASR / WhisperX / MAI-Transcribe-2 / ElevenLabs backends |
@@ -127,10 +127,10 @@ flowchart TD
 ## 4. Entrypoints, UI & Local REST API
 
 ### Launchers & Deployment
-- **`start.py`**: Declares PEP 723 metadata (`requires-python = "==3.12.*"`) for `uv run start.py`. Searches `~/.venvs/videolingo` (`SHARED_VENV`) then `./.venv` (`LOCAL_VENV`), verifies health via `installer.py --quick-check --quiet` (auto-bootstrapping `setup_env.py --yes` when needed), and launches Streamlit UI (default), `api.py` (`--api`), or environment checks (`--check`).
-- **`OneKeyStart.bat`**: Windows launcher enabling UTF-8 (`chcp 65001`, `PYTHONUTF8=1`), auto-installing `uv`, discovering shared/local venvs or Conda `videolingo`, running health checks, and piping Streamlit logs through `scripts/streamlit-log.ps1` to `logs/videolingo_<timestamp>.log`.
-- **`launch.py` & `install.py`**: `launch.py` runs pre-flight diagnostics (FFmpeg, `streamlit`, `json_repair`, PyTorch/CUDA/MLX, port 8501) before launching Streamlit; `install.py` is a compatibility shim delegating to `installer.py --launch`.
-- **Docker & Colab**: `Dockerfile` builds on `nvidia/cuda:${CUDA_VERSION}-cudnn-runtime-ubuntu24.04` (`cu128` default or `cu126`), installs `fonts-noto-cjk`, runs `setup_env.py --yes --path /opt/videolingo --require-demucs`, and pre-fetches on-demand CJK subtitle fonts (`core.utils.subtitle_fonts`). `VideoLingo_colab.ipynb` sets up `.venv` via `setup_env.py --yes` and exposes Streamlit through `pyngrok`.
+- **`start.py`**: Declares PEP 723 metadata (`requires-python = "==3.12.*"`, no dependencies) so `uv run start.py` does not sync the project before it chooses the flags. Runs `uv sync --inexact` on `.venv` (or `UV_PROJECT_ENVIRONMENT`; an older `~/.venvs/videolingo` is reused when there is no `.venv`) with `--extra cpu --no-group cu128` when `--torch cpu` is chosen or a CPU build is installed, and `--extra whisperx` when requested or already installed. `--inexact` keeps runtime-downloaded spaCy models. Then runs `env_check.py --prepare` and launches Streamlit (default) or `api.py` (`--api`). `--check` runs `uv sync --check` plus `env_check.py --check` and installs nothing.
+- **`OneKeyStart.bat`**: Windows launcher enabling UTF-8 (`chcp 65001`, `PYTHONUTF8=1`), installing `uv` when missing, then running `uv run start.py` with its output piped through `scripts/streamlit-log.ps1` to `logs/videolingo_<timestamp>.log` (`--check-only` runs `uv run start.py --check`).
+- **`env_check.py`**: Runs in the synced environment. `--prepare` downloads the managed FFmpeg pair and installs Noto CJK fonts on Linux; `--check` / `--quick-check` report missing packages, mixed PyTorch builds, FFmpeg problems and, when WhisperX is selected, its audio path.
+- **Docker & Colab**: `Dockerfile` builds on `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`, installs `fonts-noto-cjk`, copies uv in and runs `uv sync --locked --inexact --no-group dev` into `/opt/videolingo` (cu128), then `env_check.py --prepare`, and pre-fetches on-demand CJK subtitle fonts (`core.utils.subtitle_fonts`). `VideoLingo_colab.ipynb` installs uv, runs `uv sync` into `.venv` and exposes Streamlit through `pyngrok`.
 
 ### Streamlit Web UI (`st.py` & `core/st_utils/`)
 - **Sequential Main Workspace (`st.py`)**:
@@ -157,7 +157,7 @@ Single-user HTTP API (default `http://127.0.0.1:8000`) sharing `config.yaml`, `o
 
 ## 5. Orchestration, Concurrency & Reliability
 
-- **Lazy Package Initialization (`core/__init__.py`, `core/utils/__init__.py`)**: `core/__init__.py` configures FFmpeg (`required=False`) and uses PEP 562 `__getattr__` to defer importing stage modules `_1_ytdlp`..`_12_dub_to_vid`. `core/utils/__init__.py` similarly wraps heavy utility imports so `setup_env.py` and `installer.py` can load `core.utils` before dependencies exist.
+- **Lazy Package Initialization (`core/__init__.py`, `core/utils/__init__.py`)**: `core/__init__.py` configures FFmpeg (`required=False`) and uses PEP 562 `__getattr__` to defer importing stage modules `_1_ytdlp`..`_12_dub_to_vid`. `core/utils/__init__.py` similarly wraps heavy utility imports so `env_check.py` and partial environments can load `core.utils` before every dependency is installed.
 - **Pipeline Planning (`core/pipeline.py`)**: Defines `SUBTITLE_STEPS` (5 step groups), `TRANSCRIBE_STEPS` (ingestion/ASR/splitting + source SRT), and `DUBBING_STEPS` (5 step groups) as `(translation_key, [dotted_callable, ...])` tuples resolved dynamically in `_execute()`. `get_steps(stage, dubbing)` clears `output/.subtitle_done` (`_TEXT_DONE_MARKER`) or `output/.dubbing_done` (`_AUDIO_DONE_MARKER`) before starting and touches them on clean completion. `check_tts_method()` validates `tts_method` against `core.st_utils.tts_settings.PROVIDERS`.
 - **Interactive Checkpoints**: `pipeline.review_terminology()` (when `pause_before_translate` is enabled and `_4_2_TRANSLATION` is absent) and `pipeline.review_translation()` (when `pause_after_translate` is enabled and `_5_SPLIT_SUB` is absent) pause `TaskRunner` for user edits to `terminology.json` or `translation_results.xlsx`, validating edits (`terminology_error()`, `translation_error()`) upon resume and re-pausing on invalid edits.
 - **Cooperative Task Execution (`core/task_runner.py`)**: `TaskRunner` executes steps sequentially in a single daemon thread, tracking `idle | running | paused | stopping | stopped | completed | error`. `TaskRunner.check_cancel()` blocks while paused and raises `StopTask` when stopping; it is invoked between steps, between sub-calls, and inside long loops. `@except_handler` (`core/utils/decorator.py`) always re-raises `StopTask` immediately without retrying.
@@ -262,5 +262,5 @@ flowchart TD
   - Key `output/` paths: `output/input_manifest.json`, `output/log/{cleaned_chunks.xlsx, split_by_nlp.txt, split_by_meaning.txt, terminology.json, translation_results.xlsx, translation_results_for_subtitles.xlsx, translation_results_remerged.xlsx, dub_truncated.json}`, `output/audio/{raw.mp3, vocal.mp3, background.mp3, tts_tasks.xlsx, refers/, segs/, tmp/, src_subs_for_audio.srt, trans_subs_for_audio.srt}`, `output/ass/`, `output/gpt_log/`, and final deliverables `output/{src.srt, trans.srt, src_trans.srt, trans_src.srt, output_sub.mp4, dub.mp3, dub.srt, dub_src.srt, normalized_dub.wav, output_dub.mp4}`.
   - `parse_task_literal()` safely deserializes spreadsheet cell literals containing NumPy 2 `np.float32(...)` / `np.float64(...)` representations via a constrained `ast.NodeTransformer`.
 - **Environment, Runtime & Testing**:
-  - `setup_env.py` + `installer.py` provision a Python 3.12 `uv` environment, select Apple Silicon (`mlx-audio`, `transformers>=5.14`) vs Windows/Linux (`qwen-asr`, CUDA `cu128`/`cu126`/CPU PyTorch 2.8.0), benchmark PyPI mirrors (`pypi_autochoose.py`), record state hashes in `.videolingo-install.json`, and validate FFmpeg filters/encoders + Windows DLLs via `runtime_libraries.py`.
+  - `pyproject.toml` + `uv.lock` declare and lock the Python 3.12 environment: Apple Silicon (`mlx-audio`, `transformers>=5.14`) vs Windows/Linux (`qwen-asr`, PyTorch 2.8.0 from the default `cu128` group or the `cpu` extra), optional `whisperx` extra. `start.py` syncs it; `env_check.py` validates FFmpeg filters/encoders + Windows DLLs via `runtime_libraries.py`.
   - `tests/` contains ~390+ fast offline `pytest`/`unittest` tests across 29 files covering typography/libass rendering, ASR & audio loudness/timelines, API endpoints, TTS backends, core utilities, dependencies, and an opt-in end-to-end suite (`test_pipeline_integration.py`), alongside engineering design notes and a Nextra documentation site in `docs/`.

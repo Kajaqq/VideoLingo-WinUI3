@@ -18,26 +18,17 @@ outputs and private notes, but does not sanitize a modified configuration file.
 docker build -t videolingo .
 ```
 
-Default: `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`, Python 3.12 and PyTorch
-cu128. For the matched CUDA 12.6 variant:
+The image is `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`. uv installs Python 3.12
+into it and runs `uv sync --locked` against `uv.lock`, so the image gets exactly the
+locked versions: Torch/torchaudio 2.8.0 and torchvision 0.23.0 from the cu128 index,
+and Demucs 4.1. No GPU is required at build time.
 
-```bash
-docker build --build-arg CUDA_VERSION=12.6.3 -t videolingo:cu126 .
-```
-
-That selects `12.6.3-cudnn-runtime-ubuntu24.04` and cu126 together. No GPU is
-required at build time: `setup_env.py` passes an explicit build choice to the
-same `installer.py` used on hosts. Other CUDA_VERSION values are rejected.
-
-Both variants use Torch/torchaudio 2.8.0, torchvision 0.23.0 and the same
-`requirements.txt` bounds. The image is Linux, so local recognition uses the default
-Qwen3-ASR + ForcedAligner through the official qwen-asr package (Transformers 4.57,
-Hub <1) on CUDA. WhisperX is not installed in the image and is not an installer option.
-To add it yourself (for example in a derived image), follow
-[WhisperX (manual install)](whisperx-manual.en-US.md). Demucs 4.1 uses normal dependency resolution.
-The installer automatically downloads FFmpeg and ffprobe during the image build.
-Ubuntu supplies Noto CJK fonts and image runtime libraries. Extra FFmpeg shared
-libraries are needed only if you add WhisperX yourself.
+The image is Linux, so local recognition uses the default Qwen3-ASR + ForcedAligner
+through the official qwen-asr package (Transformers 4.57, Hub <1) on CUDA. WhisperX
+is not in the image; to add it, append `--extra whisperx` to the `uv sync` line of
+the Dockerfile (see [WhisperX](whisperx-manual.en-US.md)).
+`env_check.py --prepare` downloads FFmpeg and ffprobe during the image build.
+Ubuntu supplies Noto CJK fonts and image runtime libraries.
 
 ## Run and preserve data
 
@@ -49,7 +40,6 @@ Open `http://localhost:8501`. Named volumes preserve output, history and model/A
 caches when the container is replaced. Mount a local `config.yaml` and
 `custom_terms.xlsx` separately if those settings must also persist; the files
 must exist before mounting, and configuration needs write access for sidebar edits.
-For cu126, use `videolingo:cu126` instead of `videolingo`.
 
 Models (Qwen3-ASR 1.7B/0.6B and the ForcedAligner, several GB) are downloaded to
 the Hugging Face cache volume on first use, not bundled at build time.
@@ -58,6 +48,6 @@ remote access requires an intentionally configured listening address and access 
 
 ## Verification scope
 
-The Dockerfile runs the shared installation checks and `pip check` during a build.
+The build fails if `uv.lock` does not match `pyproject.toml` (`--locked`) or FFmpeg cannot be prepared.
 Source-level checks do not prove a successful image build or GPU processing.
 Third-party prebuilt images are not guaranteed to match this checkout's dependencies.

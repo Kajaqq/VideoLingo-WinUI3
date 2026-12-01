@@ -2,8 +2,8 @@
 
 The default Qwen installation requires no manual FFmpeg download, package-manager
 command, administrator permission, or system PATH change. Run `uv run start.py` as
-documented in the README. Its `installer.py` stage installs `static-ffmpeg==3.0`
-and fetches FFmpeg and ffprobe automatically. The binaries live inside that
+documented in the README. `uv sync` installs `static-ffmpeg==3.0`, and
+`env_check.py --prepare` (run by `start.py` after every sync) fetches FFmpeg and ffprobe automatically. The binaries live inside that
 Python environment's `static_ffmpeg/bin` directory.
 
 The provider offers Windows x86_64, Linux x86_64/aarch64 and macOS Intel/Apple
@@ -20,7 +20,7 @@ never download, so installed media tools work offline.
 current process PATH before application dependencies are imported. Child
 processes inherit it. This covers Qwen decoding, Demucs' AudioFile, pydub
 (including ffprobe), yt-dlp, subtitle rendering, speed adjustment and mixing.
-The installer checks both programs, required filters, and MP3/AAC/H.264/PCM
+`env_check.py` checks both programs, required filters, and MP3/AAC/H.264/PCM
 encoders. NVENC remains optional and also requires compatible hardware/drivers.
 
 ## Overrides and WhisperX
@@ -32,7 +32,7 @@ silently overrides the application's managed tools.
 
 Both Qwen and VideoLingo's WhisperX pipeline use the managed CLI. WhisperX
 passes decoded waveforms to pyannote and alignment, so it does not need
-TorchCodec's FFmpeg shared-library decoder. `installer.py --check` exercises
+TorchCodec's FFmpeg shared-library decoder. `uv run start.py --check` exercises
 WhisperX CLI decoding and pyannote waveform handling only when that backend is
 selected. It downloads no models. See the [WhisperX guide](pages/docs/whisperx-manual.en-US.md#ffmpeg-runtime)
 for the distinction from custom code that passes filenames directly to pyannote.
@@ -43,6 +43,9 @@ the application intentionally does not modify that terminal's PATH. Run
 `uv run start.py --check` instead. It checks the environment used by the launcher.
 
 ## Validation
+
+The runs below predate the uv migration; `installer.py` and `setup_env.py` are
+now `env_check.py` and `start.py`.
 
 The Windows experiment used a fresh Python 3.13 environment and downloaded
 FFmpeg 8.0.1 automatically through static-ffmpeg 3.0. `installer.check_ffmpeg()`

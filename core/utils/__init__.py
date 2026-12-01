@@ -14,7 +14,7 @@ def __getattr__(name):
     if _import_error is not None and name in __all__:
         raise ImportError(
             f"core.utils could not be loaded: {_import_error}. "
-            "Some dependencies are missing, please run the installer again."
+            "Some dependencies are missing, run uv run start.py to repair the environment."
         ) from _import_error
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 

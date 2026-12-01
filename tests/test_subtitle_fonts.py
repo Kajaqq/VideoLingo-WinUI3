@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-pytest.importorskip("fontTools", reason="the subtitle fonts are built with fontTools (requirements.txt)")
+pytest.importorskip("fontTools", reason="the subtitle fonts are built with fontTools (pyproject.toml)")
 
 from core.task_runner import StopTask  # noqa: E402
 from core.utils import subtitle_fonts  # noqa: E402

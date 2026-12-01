@@ -28,7 +28,7 @@ other WhisperX components (such as alignment models) need no downloads.
 Initialize UTF-8 without BOM and stream subsequent lines through the same encoding
 with Windows PowerShell 5.1. The logger reads stdin incrementally and flushes each
 line. It uses the LOGFILE environment variable so paths are not injected into
-PowerShell expressions. Both Conda and shared-venv launch paths use it. Existing
+PowerShell expressions. `OneKeyStart.bat` pipes `uv run start.py` through it. Existing
 mixed-encoding log files are not rewritten.
 
 ## GPT-SoVITS startup

@@ -10,8 +10,9 @@ The following outlines the core technical modules and workflows:
 
 **1. Installation and Setup:**
 
-*   `install.py`: The primary installation script. Automates dependency installation (including PyTorch with GPU/CPU detection), environment configuration (languages, PyPI mirror), FFmpeg checks, Noto font installation (Linux), and launching the Streamlit application.
-*   `setup.py`: A standard Python project setup file, utilizing `setuptools`. Defines project metadata (name, version) and dependencies (read from `requirements.txt`) for packaging and installation via pip.
+*   `start.py`: The launcher. Runs `uv sync` with the chosen PyTorch build (`cu128` default, `--torch cpu`) and optional WhisperX (`--whisperx`), prepares FFmpeg through `env_check.py`, then starts the Streamlit UI or the HTTP API (`--api`).
+*   `env_check.py`: Post-sync setup and health check: downloads the managed FFmpeg, installs Noto CJK fonts on Linux, and reports missing packages, mismatched PyTorch builds and FFmpeg problems (`--check`, `--quick-check`, `--prepare`).
+*   `pyproject.toml` / `uv.lock`: Dependencies and their locked versions, managed by uv.
 
 **2. Video Acquisition Module:**
 
@@ -22,7 +23,7 @@ The following outlines the core technical modules and workflows:
 *   `core/asr_backend/demucs_vl.py`: Employs the Demucs model (`htdemucs`) to separate audio into vocal and background tracks, improving the quality of subsequent ASR.
 *   `core/asr_backend/audio_preprocess.py`: Contains fundamental functions for preparing audio: volume normalization (`pydub`), video-to-audio conversion (`ffmpeg`), silence detection (`ffmpeg`), audio duration calculation (`ffmpeg`), splitting long audio files into manageable segments, processing ASR results into DataFrames, saving results, and storing detected languages.
 *   `core/asr_backend/qwen_asr_local.py`: Default local ASR. Transcribes the raw audio with Qwen3-ASR (1.7B/0.6B) and aligns the text against the vocal track with Qwen3-ForcedAligner-0.6B, in windows of at most 180 s cut at low-energy points. Picks MLX (mlx-audio, 8-bit) on Apple Silicon and the official qwen-asr transformers backend elsewhere, re-attaches punctuation that the aligner strips, and returns the same segment/word structure as WhisperX.
-*   `core/asr_backend/whisperX_local.py`: Manual backend (`whisper.backend: whisperx`). The installer does not install it; see [WhisperX (manual install)](whisperx-manual.en-US.md). Implements local audio transcription using the WhisperX library. Optimizes performance based on available hardware (GPU/CPU), handles model downloads (with mirror checking), performs transcription and alignment, adjusts timestamps, and manages GPU memory.
+*   `core/asr_backend/whisperX_local.py`: Optional backend (`whisper.backend: whisperx`), installed with `uv run start.py --whisperx`; see [WhisperX](whisperx-manual.en-US.md). Implements local audio transcription using the WhisperX library. Optimizes performance based on available hardware (GPU/CPU), handles model downloads (with mirror checking), performs transcription and alignment, adjusts timestamps, and manages GPU memory.
 *   `core/asr_backend/elevenlabs_asr.py`: Implements audio transcription using the ElevenLabs Speech to Text API, handling audio slicing, API interaction, format conversion (ElevenLabs to Whisper-like format), and temporary file management.
 *   `core/_2_asr.py`: Orchestrates audio preparation, optional vocal separation, recognition with local Qwen3-ASR (default), a manually installed WhisperX backend, or ElevenLabs, content-addressed result caching, and result export.
 
@@ -75,7 +76,6 @@ The following outlines the core technical modules and workflows:
 *   `core/utils/decorator.py`: Defines reusable decorators: `except_handler` for adding retry logic and error reporting to functions, and `check_file_exists` for skipping function execution if the output file already exists. Uses `rich` for formatted output.
 *   `core/utils/delete_retry_dubbing.py`: Provides a function (`delete_dubbing_files`) to clean up specific intermediate files and directories associated with the dubbing process (e.g., `dub.wav`, `output_dub.mp4`, `output/audio/segs`).
 *   `core/utils/onekeycleanup.py`: Implements a `cleanup` function to organize and archive files from the `output` directory into a structured `history` directory based on the video name. Includes filename sanitization and robust file moving/deletion logic.
-*   `core/utils/pypi_autochoose.py`: A utility that tests PyPI mirrors and returns the fastest one. `installer.py --auto-mirror` uses it for that install only; pip's configuration is not changed. Uses `rich` for UI.
 *   `core/utils/models.py`: Defines constants representing filepaths of various intermediate and output files used throughout the pipeline.
 *   `core/__init__.py`, `core/asr_backend/__init__.py`, `core/spacy_utils/__init__.py`, `core/st_utils/__init__.py`, `core/tts_backend/__init__.py`: Package initialization files, defining the public interfaces (`__all__`) for their respective packages/subpackages.
 *   `core/__init__.py`: Initializes the main `core` package, exporting key functions and modules from subpackages for easier access.

@@ -31,74 +31,22 @@ if errorlevel 1 (
 :uv_ready
 if exist "%USERPROFILE%\.local\bin\uv.exe" set "PATH=%USERPROFILE%\.local\bin;%PATH%"
 
-rem Avoid ! in Python expressions: delayed expansion removes it inside batch blocks.
-set "SHARED_VENV=%USERPROFILE%\.venvs\videolingo"
-if exist "%SHARED_VENV%\Scripts\python.exe" (
-    "%SHARED_VENV%\Scripts\python.exe" -c "import sys; sys.exit(not (sys.version_info[:2] == (3, 12)))" >nul 2>nul
-    if not errorlevel 1 (
-        set "VENV_LABEL=shared venv"
-        set "VENV_PY=%SHARED_VENV%\Scripts\python.exe"
-        goto venv_found
-    )
-)
-
-if exist ".venv\Scripts\python.exe" (
-    ".venv\Scripts\python.exe" -c "import sys; sys.exit(not (sys.version_info[:2] == (3, 12)))" >nul 2>nul
-    if not errorlevel 1 (
-        set "VENV_LABEL=project .venv"
-        set "VENV_PY=.venv\Scripts\python.exe"
-        goto venv_found
-    )
-)
-
-rem Preserve an existing Conda installation before creating a new environment.
-where conda >nul 2>nul
-if not errorlevel 1 (
-    call conda activate videolingo
-    if not errorlevel 1 if /I "!CONDA_DEFAULT_ENV!"=="videolingo" (
-        python -c "import sys; sys.exit(not (sys.version_info[:2] == (3, 12)))" >nul 2>nul
-        if not errorlevel 1 (
-            set "VENV_LABEL=Conda"
-            set "VENV_PY=python"
-            goto env_found
-        )
-    )
-)
-
 if defined CHECK_ONLY (
-    echo %C_RED%ERROR: No usable VideoLingo environment found.%C_RESET%
-    exit /b 1
-)
-
-echo %C_YELLOW%First run: installing VideoLingo. This needs an internet connection...%C_RESET%
-where uv >nul 2>nul
-if errorlevel 1 goto install_failed
-uv run --no-project --python 3.12 setup_env.py --yes
-if errorlevel 1 goto install_failed
-if not exist ".venv\Scripts\python.exe" goto install_failed
-set "VENV_LABEL=project .venv"
-set "VENV_PY=.venv\Scripts\python.exe"
-
-:venv_found
-for %%I in ("%VENV_PY%") do set "PATH=%%~dpI;%PATH%"
-
-:env_found
-echo %C_GREEN%Detected %VENV_LABEL%:%C_RESET% %VENV_PY%
-if defined CHECK_ONLY (
-    "%VENV_PY%" installer.py --check --quiet
+    where uv >nul 2>nul
+    if errorlevel 1 (
+        echo %C_RED%ERROR: uv is not installed. Run OneKeyStart.bat without --check-only first.%C_RESET%
+        exit /b 1
+    )
+    uv run start.py --check
     exit /b !errorlevel!
 )
 
-rem Metadata and file checks stay fast; a failed check enters the full repair path.
-"%VENV_PY%" installer.py --quick-check --quiet
-if errorlevel 1 (
-    echo %C_YELLOW%Environment needs repair. Installing missing or changed components...%C_RESET%
-    "%VENV_PY%" installer.py --yes
-    if errorlevel 1 goto install_failed
-)
+where uv >nul 2>nul
+if errorlevel 1 goto install_failed
 
-echo %C_GREEN%Starting VideoLingo with %VENV_LABEL%...%C_RESET%
-"%VENV_PY%" -m streamlit run st.py 2>&1 | powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\streamlit-log.ps1"
+rem start.py syncs the environment with uv (the first run downloads several GB), then starts the web UI.
+echo %C_GREEN%Starting VideoLingo...%C_RESET%
+uv run start.py 2>&1 | powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\streamlit-log.ps1"
 goto end
 
 :install_failed

@@ -11,7 +11,7 @@ from unittest import mock
 
 import pytest
 
-pytest.importorskip("uharfbuzz", reason="the subtitle typesetter needs uharfbuzz (requirements.txt)")
+pytest.importorskip("uharfbuzz", reason="the subtitle typesetter needs uharfbuzz (pyproject.toml)")
 
 from core.utils import subtitle_fonts, typeset  # noqa: E402
 
@@ -517,7 +517,7 @@ class LineTests(unittest.TestCase):
                 self.assertEqual("".join(lines).replace(" ", ""), typeset.clean_text(text).replace(" ", ""))
                 self.assertLessEqual(abs(len(lines) - len(modelled)), 1)
         forget()
-        self.assertIsNotNone(typeset._phrase_parser("ja"), "budoux is in requirements.txt")
+        self.assertIsNotNone(typeset._phrase_parser("ja"), "budoux is in pyproject.toml")
 
 
 class LayoutTests(unittest.TestCase):
@@ -649,7 +649,7 @@ class RenderTests(unittest.TestCase):
     def setUpClass(cls):
         cls.ffmpeg = _ffmpeg_with_libass()
         if not cls.ffmpeg:
-            raise unittest.SkipTest("needs an ffmpeg with libass (python installer.py installs one)")
+            raise unittest.SkipTest("needs an ffmpeg with libass (uv run start.py installs one)")
 
     def _directory(self):
         """A scratch folder under output/, as a path relative to the repository, where ffmpeg runs.

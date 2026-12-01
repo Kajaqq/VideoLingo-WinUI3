@@ -203,7 +203,7 @@ def get_typeset_filters(video, source_srt, translation_srt, width, height, kinds
         from . import subtitle_fonts, typeset
     except ImportError as error:
         rprint(f"[yellow]⚠️ Built-in subtitle typesetting is not available ({escape(str(error))}), "
-               "run the installer again to get it. Using the plain subtitles filter.[/yellow]")
+               "run uv run start.py to get it. Using the plain subtitles filter.[/yellow]")
         return None
     try:
         roles = {"source": typeset.SECONDARY, "translation": typeset.MAIN}

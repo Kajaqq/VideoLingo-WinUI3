@@ -152,6 +152,17 @@ uv run start.py
 
 To start it later, run `uv run start.py` again from the VideoLingo folder. Apple Silicon uses MLX; Intel Macs use CPU recognition. By default, Intel Mac dubbing uses the new voice without the original background sound.
 
+`uv run start.py` runs `uv sync` from `pyproject.toml` and `uv.lock` on every start (quick when nothing changed), downloads FFmpeg when it is missing, then opens the web UI.
+
+| Command | What it does |
+|:--------|:-------------|
+| `uv run start.py --torch cpu` | CPU-only PyTorch on Windows/Linux (smaller download). The default is CUDA 12.8 (`cu128`), which also runs on CPU. The choice is kept on later starts; `--torch cu128` switches back |
+| `uv run start.py --whisperx` | Also install the optional [WhisperX](whisperx-manual.en-US.md) backend (Windows/Linux). It is kept on later starts |
+| `uv run start.py --install` | Install or update without starting the app |
+| `uv run start.py --check` | Check the environment without installing anything |
+
+Behind a slow connection to PyPI, set `UV_DEFAULT_INDEX` to a mirror (for example `https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple`) before starting.
+
 ![tutorial](./en_page.png)
 
 <a id="asr-runtime"></a>
@@ -169,19 +180,19 @@ Local recognition transcribes with **Qwen3-ASR** and then produces word timestam
 | Windows / Linux without NVIDIA | Same | Same | CPU fp32 works but is **slow**; prefer 0.6B or the ElevenLabs runtime |
 | Intel Mac | Official qwen-asr (transformers) | `Qwen/Qwen3-ASR-{1.7B,0.6B}`, `Qwen/Qwen3-ForcedAligner-0.6B` | CPU fp32 with PyTorch 2.2.2 installed automatically; recognition is slow, so prefer 0.6B. Optional vocal separation is not installed automatically |
 
-- On Apple Silicon the default requirements install mlx-audio, not qwen-asr; using `qwen_engine: transformers` there needs a separate environment. Below macOS 14 the installer stops with an error. If an older environment has WhisperX, rerunning `installer.py` first uninstalls the WhisperX stack (whisperx, torchcodec, faster-whisper, ctranslate2, pyannote-*), which conflicts with the MLX dependencies.
+- On Apple Silicon the default dependencies install mlx-audio, not qwen-asr; using `qwen_engine: transformers` there needs a separate environment. Below macOS 14 `start.py` stops with an error before installing anything.
 - **Model downloads**: models are downloaded from Hugging Face on first use (several GB for 1.7B plus the aligner). Set `HF_ENDPOINT` to use a mirror. If `_model_cache/<last part of the repo id>/config.json` exists (for example `_model_cache/Qwen3-ASR-1.7B`), that local copy is used.
 - **Languages**: every recognition language in the sidebar is supported (Qwen3-ASR supports 30 languages). With `Auto`, each window of about 3 minutes is first probed with up to three 20 s clips, the clips vote on the language, and the window is then transcribed with that language forced (recognition takes about a third longer); for mixed speech the first language reported is treated as primary. If `Auto` detects a language outside the sidebar list (e.g. Korean, Vietnamese, Thai), sentence splitting picks a spaced or unspaced joiner automatically and uses the matching spaCy pipeline, or punctuation-only splitting when spaCy has none.
 - **Degenerate output**: if a window's transcript is one phrase looping, or much shorter than what its probe clips heard, it is retried in 60 s windows; if it is still degenerate, recognition stops with an error asking you to set the language, instead of passing a broken transcript on. With a manually selected language, a window whose transcript is unusually sparse (under 2 letters/digits per second) is checked against a few auto-language probe clips; if they heard far more it fails, and if the probes heard a different language it fails right away with a hint that the selected language may not match the audio (use auto or switch the model size), instead of passing a retry in another language downstream. A transcript whose writing system clearly does not fit the selected language (e.g. Korean text with English or Chinese selected, Japanese with almost no kana) fails the same way; that check reads the text only, adds no recognition time and runs after each window, so it stops at the first mismatching window. Silence and music never trigger this.
 - **Known limitation**: choosing the wrong language among languages written in Latin letters (e.g. Spanish selected for an English video) cannot be detected. The model may **translate** some windows into the selected language instead of transcribing what was said, leaving part original and part translation. Prefer `Auto`, or double-check the recognition language before processing.
 - The transcription cache distinguishes backend, model size and engine; changing any of them re-runs recognition.
-- WhisperX is not an installer option. To use it (including the Belle model for Chinese), install the packages yourself: [WhisperX (manual install)](whisperx-manual.en-US.md).
+- WhisperX is optional. To use it (including the Belle model for Chinese), run `uv run start.py --whisperx`: [WhisperX](whisperx-manual.en-US.md).
 - The official `qwenllm/qwen3-asr` Docker image can host a standalone Qwen3-ASR service, but VideoLingo does not call it directly.
 
 <a id="audiocpp-engine"></a>
 #### Optional audio.cpp engine
 
-[audio.cpp](https://github.com/0xShug0/audio.cpp) runs the same Qwen3-ASR and Qwen3-ForcedAligner models as GGUF files in a native server, without PyTorch. With `whisper.qwen_engine: audiocpp`, VideoLingo sends each window to that server and keeps everything else of the Qwen path: windows, language probes, degenerate-output checks, alignment on the vocal track and punctuation mapping. It is never selected by `auto`, and the installer does not install audio.cpp or its models.
+[audio.cpp](https://github.com/0xShug0/audio.cpp) runs the same Qwen3-ASR and Qwen3-ForcedAligner models as GGUF files in a native server, without PyTorch. With `whisper.qwen_engine: audiocpp`, VideoLingo sends each window to that server and keeps everything else of the Qwen path: windows, language probes, degenerate-output checks, alignment on the vocal track and punctuation mapping. It is never selected by `auto`, and `start.py` does not install audio.cpp or its models.
 
 1. Download a build for your platform from the [audio.cpp releases](https://github.com/0xShug0/audio.cpp/releases) (for an NVIDIA GPU, a CUDA build plus its matching `cudart` package), and the GGUF files `Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-q8_0.gguf` (or 0.6B) and `Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf` from [audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf).
 2. Start `audiocpp_server --config server.json` with these model ids, which VideoLingo uses as the request `model`:
@@ -211,12 +222,12 @@ Azure MAI uses the fast transcription API; OpenRouter uses its [dedicated audio 
 
 | What | Location | Shared with other tools |
 |:-----|:---------|:------------------------|
-| Python environment | `.venv` in the project folder, or `~/.venvs/videolingo` with `setup_env.py --shared` (found first by `start.py` and `OneKeyStart.bat`) | No. WhisperX, if used, must be installed into this environment |
+| Python environment | `.venv` in the project folder, or the folder in `UV_PROJECT_ENVIRONMENT`. A `~/.venvs/videolingo` made by older releases is still used when there is no `.venv` | No. WhisperX, if used, is installed into this environment (`--whisperx`) |
 | Recognition models (Qwen, WhisperX, aligners) | Hugging Face cache: `~/.cache/huggingface/hub`, or `$HF_HOME/hub` when `HF_HOME` is set | Yes. Every Hugging Face tool reads the same cache |
 | Pre-placed models | `model_dir` in `config.yaml` (default `_model_cache`), checked before the cache. Qwen uses `_model_cache/<last part of the repo id>` (for example `_model_cache/Qwen3-ASR-1.7B`). WhisperX uses `_model_cache/<model name>` (for example `_model_cache/large-v3`; with recognition language `zh`, `_model_cache/Belle-whisper-large-v3-zh-punct-fasterwhisper`) | Only by copying |
-| FFmpeg and ffprobe | Downloaded into the environment by the installer, or the folder in `VIDEOLINGO_FFMPEG_DIR` | Yes, with `VIDEOLINGO_FFMPEG_DIR` |
+| FFmpeg and ffprobe | Downloaded into the environment by `start.py`, or the folder in `VIDEOLINGO_FFMPEG_DIR` | Yes, with `VIDEOLINGO_FFMPEG_DIR` |
 
-The installer does not set environment variables.
+`start.py` does not set environment variables.
 
 To reuse what is already on your computer, set these as user environment variables before starting VideoLingo:
 
@@ -229,10 +240,10 @@ To reuse what is already on your computer, set these as user environment variabl
 ### GPU runtime
 
 - Install a driver compatible with your NVIDIA GPU. `nvidia-smi` reports the driver's CUDA capability, not an installed Toolkit version.
-- On hosts, the installer selects PyTorch `cu128` for a reported capability >=12.8, otherwise `cu126` when NVIDIA is detected. An unreadable capability falls back to cu126, which is not a guarantee of compatibility with an old driver. Without NVIDIA it selects CPU packages. Compatible existing packages may be reused.
-- The default Qwen3-ASR runs on PyTorch and uses the CUDA runtime bundled with the PyTorch wheels; no separate cuBLAS/cuDNN installation is needed. A manual WhisperX install needs CUDA 12 cuBLAS and cuDNN 9; see [WhisperX (manual install)](whisperx-manual.en-US.md#cuda-runtime).
+- On Windows and Linux, PyTorch is the CUDA 12.8 build (`cu128`) unless you chose `--torch cpu`. It needs a driver that reports CUDA capability 12.8 or newer; with an older driver, update it or use `--torch cpu`. Without an NVIDIA GPU the cu128 build runs on the CPU.
+- The default Qwen3-ASR runs on PyTorch and uses the CUDA runtime bundled with the PyTorch wheels; no separate cuBLAS/cuDNN installation is needed. WhisperX needs CUDA 12 cuBLAS and cuDNN 9; see [WhisperX](whisperx-manual.en-US.md#cuda-runtime).
 
-The installer selects Python wheels; it does not install a system CUDA Toolkit. Newer CUDA 13-capable drivers do not require CUDA 13 Python packages for this project.
+uv installs Python wheels; it does not install a system CUDA Toolkit. Newer CUDA 13-capable drivers do not require CUDA 13 Python packages for this project.
 
 ## HTTP API
 

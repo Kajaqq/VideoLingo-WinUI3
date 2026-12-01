@@ -152,7 +152,7 @@ def test_missing_engine_package_explains_fix(platform_env, apple, installed, req
     with pytest.raises(ImportError, match=package) as error:
         qwen.resolve_engine(requested)
     message = str(error.value)
-    assert "installer.py" in message
+    assert "uv run start.py" in message
     assert "whisperx-manual.en-US.md" in message
     assert "--local-whisperx" not in message
     assert "optional" not in message.lower()

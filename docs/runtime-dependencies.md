@@ -1,9 +1,13 @@
 # Runtime dependency refresh
 
 > BUILDER-305 update: the default local ASR is now Qwen3-ASR + Qwen3-ForcedAligner.
-> WhisperX is not an installer option and is not in `requirements.txt`. See "Default ASR
+> WhisperX is the optional `whisperx` extra (`uv run start.py --whisperx`). See "Default ASR
 > dependencies" below; the WhisperX notes in the rest of this page describe the
-> #599 refresh and apply only after you install WhisperX yourself.
+> #599 refresh and apply only when that extra is installed.
+>
+> uv migration: dependencies are declared in `pyproject.toml` and locked in `uv.lock`;
+> `requirements.txt`, `setup_env.py` and `installer.py` were removed. Mentions of them
+> in the verification notes below are historical.
 
 This change retains the existing WhisperX, Streamlit, subtitle and dubbing
 architecture. It updates application dependencies within compatible API ranges,
@@ -11,14 +15,17 @@ without vendored libraries, package-metadata overrides or a CUDA 13 requirement.
 
 ## Installation and updates
 
-`uv run setup_env.py --shared` creates/reuses the shared environment using Python
-3.12. The installer checks for Python 3.12. Recreating an environment with a
-different Python version requires confirmation unless `--yes` is supplied.
+`uv run start.py` runs `uv sync --inexact` on every start, so the environment
+(`.venv`, or `UV_PROJECT_ENVIRONMENT`) always matches `uv.lock`; uv installs Python 3.12
+when needed. PyTorch for Windows/Linux comes from the default `cu128` dependency
+group or, with `--torch cpu`, from the `cpu` extra; the two conflict, and `start.py`
+keeps whichever build is installed. `--inexact` keeps spaCy language models, which
+are installed at runtime outside the lock.
 
-Use `uv run --python .venv installer.py --upgrade` for the project environment or
-`uv run setup_env.py --shared --upgrade` for a shared environment to refresh dependencies within the declared
-ranges. Normal startup checks do not unconditionally upgrade dependencies.
-`OneKeyStart.bat --check-only` reports health without repairing or launching the app.
+To refresh dependencies within the declared ranges, run `uv lock --upgrade` and
+commit the new `uv.lock`; the next start installs it.
+`uv run start.py --check` and `OneKeyStart.bat --check-only` report health without
+installing or launching the app.
 
 ### Why the GPU stack remains matched (#599; WhisperX only)
 
@@ -31,11 +38,11 @@ and huggingface-hub below 1. Transformers 5 requires hub 1 or newer. Consequentl
 this refresh retains Transformers 4 and the matched Torch stack rather than
 forcing incompatible latest releases.
 
-The installer selects CUDA 12.8 wheels on drivers supporting CUDA 12.8 or newer,
-including CUDA 13-capable drivers, and CUDA 12.6 otherwise. With WhisperX installed,
+Windows and Linux use CUDA 12.8 wheels (cu128, which also run on CUDA 13-capable
+drivers) by default, or CPU wheels with `--torch cpu`. CUDA 12.6 wheels are no longer offered. With WhisperX installed,
 CTranslate2's Windows build also needs CUDA 12 cuBLAS. Drivers can be newer than the runtime used by the app.
-CPU wheels are explicitly selected on non-NVIDIA Windows/Linux systems.
-FFmpeg and ffprobe are installed automatically by `installer.py` using
+The cu128 wheels also run without an NVIDIA GPU; `--torch cpu` only saves download size.
+FFmpeg and ffprobe are installed automatically by `env_check.py --prepare` (run by `start.py`) using
 `static-ffmpeg==3.0`. Setup downloads the platform's static binaries once and
 checks required filters and encoders. Startup and `--check` never download.
 The runtime prepends the managed directory to the current process PATH, so
@@ -47,7 +54,7 @@ see the [WhisperX guide](pages/docs/whisperx-manual.en-US.md#ffmpeg-runtime).
 
 ### Default ASR dependencies (BUILDER-305)
 
-`requirements.txt` selects the Qwen3-ASR engine with environment markers:
+`pyproject.toml` selects the Qwen3-ASR engine with environment markers:
 
 | Platform | Packages | Transformers / Hub |
 | --- | --- | --- |
@@ -65,10 +72,9 @@ Intel Macs use the last macOS x86_64 PyTorch wheel family: Torch/torchaudio 2.2.
 torchvision 0.17.2, NumPy 1.26 and Numba below 0.63, with Qwen3-ASR on CPU.
 The optional Demucs package is skipped on Intel Macs because its `sphn` dependency
 has no x86_64 macOS wheel. Dubbing still works with reference clips from the original audio, but the final video does not retain the original background sound unless separation is installed manually.
-Other platforms retain the PyTorch 2.8 family. Installation still stops on
-Apple Silicon below macOS 14, where mlx has no wheels. On Apple Silicon the
-installer uninstalls the WhisperX stack (whisperx, torchcodec, faster-whisper, ctranslate2, pyannote-*) before syncing requirements,
-because WhisperX 3.8's `huggingface-hub<1` conflicts with mlx-audio's `>=1`.
+Other platforms retain the PyTorch 2.8 family. `start.py` still stops on
+Apple Silicon below macOS 14, where mlx has no wheels. The `whisperx` extra installs
+nothing on macOS, because WhisperX 3.8's `huggingface-hub<1` conflicts with mlx-audio's `>=1`.
 
 Why the split: every mlx-audio release that includes Qwen3-ASR requires
 Transformers 5, and 0.4.2+ also requires huggingface-hub 1. qwen-asr 0.0.6 pins
@@ -81,10 +87,10 @@ declaring them, so they are listed explicitly with qwen-asr's pins.
 WhisperX, pyannote-audio, CTranslate2 and TorchCodec are no longer default
 requirements. WhisperX retains `huggingface-hub<1` and TorchCodec 0.7 package
 constraints, but VideoLingo's waveform path does not need TorchCodec's native
-file decoder or FFmpeg shared libraries. `installer.py --check` probes CLI audio
+file decoder or FFmpeg shared libraries. `uv run start.py --check` probes CLI audio
 decoding and pyannote waveform handling when local WhisperX is selected.
-WhisperX is not an installer option. Install steps are in
-[WhisperX (manual install)](pages/docs/whisperx-manual.en-US.md); on Apple Silicon
+WhisperX is the optional `whisperx` extra; see
+[WhisperX](pages/docs/whisperx-manual.en-US.md). On Apple Silicon
 stable WhisperX 3.8.6 (hub <1) cannot share the MLX environment (hub ≥1).
 
 Verified offline (`uv pip compile`, Python 3.13, 2026-09-24):

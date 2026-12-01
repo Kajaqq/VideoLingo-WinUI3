@@ -1,4 +1,18 @@
+# VideoLingo-WinUI3
+
 <div align="center">
+
+This is a fork of the VideoLingo project focused on adding a standalone desktop UI and better OpenRouter support.
+
+The fork introduces a WinUI 3 app that connects to the running API server and allows for easier subtitle generation. 
+
+Usage: 
+
+[TODO: Enter steps to use here]
+
+Original Readme below
+
+--- 
 
 <img src="/docs/logo.png" alt="VideoLingo Logo" height="140">
 
@@ -10,11 +24,12 @@
 
 </div>
 
-## 🌟 Overview ([Try VL Now!](https://videolingo.io))
+## 🌟 Overview
 
 VideoLingo combines speech recognition, subtitle translation, segmentation and dubbing in a Streamlit interface. It produces subtitle files and optionally subtitled or dubbed videos. Translation quality depends on the source audio, language and chosen models.
 
 Key features:
+
 - 🎥 YouTube video download via yt-dlp
 
 - Word-level speech recognition and alignment with Qwen3-ASR + Qwen3-ForcedAligner
@@ -48,21 +63,27 @@ The workflow combines transcription, translation, subtitle layout and dubbing in
 <td width="33%">
 
 ### Dual Subtitles
+
 ---
+
 https://github.com/user-attachments/assets/a5c3d8d1-2b29-4ba9-b0d0-25896829d951
 
 </td>
 <td width="33%">
 
 ### Cosy2 Voice Clone
+
 ---
+
 https://github.com/user-attachments/assets/e065fe4c-3694-477f-b4d6-316917df7c0a
 
 </td>
 <td width="33%">
 
 ### GPT-SoVITS with my voice
+
 ---
+
 https://github.com/user-attachments/assets/47d965b2-b4ab-4a0b-9d08-b49a7bf3508c
 
 </td>
@@ -102,9 +123,18 @@ uv run start.py
 
 To start it later, run `uv run start.py` again from the VideoLingo folder. Apple Silicon uses MLX; Intel Macs use CPU recognition. By default, Intel Mac dubbing uses the new voice without the original background sound.
 
+`uv run start.py` syncs the environment from `pyproject.toml` and `uv.lock` on every start (quick when nothing changed), then opens the web UI. Options:
+
+| Command | What it does |
+|:--------|:-------------|
+| `uv run start.py --torch cpu` | CPU-only PyTorch on Windows/Linux (smaller download). The default is CUDA 12.8 (`cu128`), which also runs on CPU. The choice is kept on later starts; `--torch cu128` switches back |
+| `uv run start.py --whisperx` | Also install the optional [WhisperX](/docs/pages/docs/whisperx-manual.en-US.md) backend (Windows/Linux). It is kept on later starts |
+| `uv run start.py --install` | Install or update without starting the app |
+| `uv run start.py --check` | Check the environment without installing anything |
+
 #### Docker (optional)
 
-For a Linux NVIDIA container deployment, install Docker, a compatible GPU driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). The image uses the same Python 3.12 setup and application dependencies, with CUDA 12.8.1/cu128 by default. See [Docker docs](/docs/pages/docs/docker.en-US.md) for the matched CUDA 12.6 alternative and persistence settings.
+For a Linux NVIDIA container deployment, install Docker, a compatible GPU driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). The image uses the same Python 3.12 setup and application dependencies, with CUDA 12.8.1/cu128 by default. See [Docker docs](/docs/pages/docs/docker.en-US.md) for persistence settings.
 
 ```bash
 docker build -t videolingo .
@@ -125,9 +155,11 @@ See the **[HTTP API guide](docs/api.md)** for input, processing, progress, downl
 retries and serial batch processing. Interactive endpoint docs: [localhost:8000/docs](http://localhost:8000/docs).
 
 ## LLM, ASR and TTS providers
+
 VideoLingo supports OpenAI-Like API format and various TTS interfaces:
+
 - LLM: choose an OpenAI-compatible Chat Completions provider and model that can return the structured JSON required by the workflow. [OpenLux](https://www.openlux.ai/register?aff=wKYu) is recommended; set the API URL to `https://api.openlux.ai/v1`. Prefer GPT-6 Luna with model ID `gpt-6-luna` for best value, GPT-6 Sol with `gpt-6-sol` for better quality, or Claude Opus 5.5 with `claude-opus-5-5` for best quality. OpenLux relay rates are in the install docs. Configure the API URL, key and model in the sidebar.
-- Speech recognition: run Qwen3-ASR + ForcedAligner locally (default), or choose ElevenLabs or MAI-Transcribe-2 in the sidebar. MAI supports an Azure Speech key or an OpenRouter key entered in the sidebar; audio is sent to the selected provider and may incur charges. WhisperX is not installed by the installer; to use it as a backend, follow [WhisperX (manual install)](docs/pages/docs/whisperx-manual.en-US.md).
+- Speech recognition: run Qwen3-ASR + ForcedAligner locally (default), or choose ElevenLabs or MAI-Transcribe-2 in the sidebar. MAI supports an Azure Speech key or an OpenRouter key entered in the sidebar; audio is sent to the selected provider and may incur charges. WhisperX is optional: install it with `uv run start.py --whisperx` (see [WhisperX](docs/pages/docs/whisperx-manual.en-US.md)).
 - TTS: OpenAI, Fish Audio, SiliconFlow Fish/CosyVoice2, GPT-SoVITS, Edge TTS, F5-TTS and a custom adapter in `core/tts_backend/custom_tts.py`.
 
 For detailed installation, LLM configuration, and usage instructions, please refer to the documentation: [English](/docs/pages/docs/start.en-US.md) | [中文](/docs/pages/docs/start.zh-CN.md)
