@@ -2,8 +2,9 @@
 # uv project for VideoLingo
 # ------------
 # `uv sync` builds .venv from this file and uv.lock; `uv run <script>` uses it.
-# The dependency list mirrors requirements.txt, which installer.py still uses
-# for pip installs. Keep both in step when changing a pin.
+# The dependency list mirrors requirements.txt, which installer.py still installs
+# from (with `uv pip` when uv is available, else pip). Keep both in step when
+# changing a pin.
 
 [project]
 name = "videolingo"

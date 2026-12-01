@@ -2,6 +2,7 @@ import os,sys
 import glob
 import json
 import re
+import shutil
 import subprocess
 from core.utils import *
 
@@ -20,12 +21,17 @@ def sanitize_filename(filename):
 
 def update_ytdlp():
     try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp"])
+        # Environments made by uv have no pip; use uv when it is available
+        uv = os.environ.get("UV") or shutil.which("uv")
+        if uv:
+            subprocess.check_call([uv, "pip", "install", "--python", sys.executable, "--upgrade", "yt-dlp"])
+        else:
+            subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp"])
         if 'yt_dlp' in sys.modules:
             del sys.modules['yt_dlp']
         rprint("[green]yt-dlp updated[/green]")
     except subprocess.CalledProcessError as e:
-        rprint("[yellow]Warning: Failed to update yt-dlp: {e}[/yellow]")
+        rprint(f"[yellow]Warning: Failed to update yt-dlp: {e}[/yellow]")
     from yt_dlp import YoutubeDL
     return YoutubeDL
 

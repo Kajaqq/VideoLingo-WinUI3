@@ -126,10 +126,13 @@ def test_auto_mirror_is_scoped_to_this_install(monkeypatch):
     monkeypatch.setitem(sys.modules, 'core.utils.pypi_autochoose', module)
     monkeypatch.setenv('PIP_INDEX_URL', 'placeholder')  # records the original state so teardown restores it
     monkeypatch.delenv('PIP_INDEX_URL')
+    monkeypatch.setenv('UV_DEFAULT_INDEX', 'placeholder')
+    monkeypatch.delenv('UV_DEFAULT_INDEX')
     calls = []
     monkeypatch.setattr(installer.subprocess, 'run', lambda *a, **k: calls.append(a))
     installer.maybe_configure_mirror(True)
     assert installer.os.environ['PIP_INDEX_URL'] == url
+    assert installer.os.environ['UV_DEFAULT_INDEX'] == url
     assert calls == []  # no `pip config set`: the user's pip configuration is untouched
     source = (ROOT / 'core' / 'utils' / 'pypi_autochoose.py').read_text(encoding='utf-8')
     assert 'pip", "config' not in source and 'subprocess' not in source
@@ -140,6 +143,8 @@ def test_auto_mirror_off_or_unreachable_leaves_index_alone(monkeypatch):
     monkeypatch.setitem(sys.modules, 'core.utils.pypi_autochoose', types.SimpleNamespace(main=lambda: None))
     monkeypatch.setenv('PIP_INDEX_URL', 'placeholder')  # records the original state so teardown restores it
     monkeypatch.delenv('PIP_INDEX_URL')
+    monkeypatch.setenv('UV_DEFAULT_INDEX', 'placeholder')
+    monkeypatch.delenv('UV_DEFAULT_INDEX')
     installer.maybe_configure_mirror(False)
     installer.maybe_configure_mirror(True)
     assert 'PIP_INDEX_URL' not in installer.os.environ
@@ -222,12 +227,42 @@ def test_whisperx_removed_before_mlx_install(monkeypatch, apple, installed, remo
     monkeypatch.setattr(installer, 'load_state', lambda: {})
     monkeypatch.setattr(installer, 'health_check', lambda **kwargs: 1)
     events = []
-    monkeypatch.setattr(installer, 'run', lambda cmd, **kwargs: events.append(('run', cmd)))
+    monkeypatch.setattr(installer, 'pip_uninstall', lambda packages: events.append(('uninstall', packages)))
     monkeypatch.setattr(installer, 'pip_install', lambda packages, **kwargs: events.append(('pip', packages)))
     installer.install_base_requirements()
     if removed:
-        assert events[0] == ('run', [installer.sys.executable, '-m', 'pip', 'uninstall', '-y', *removed])
+        assert events[0] == ('uninstall', removed)
     assert events[-1][0] == 'pip' and all(kind == 'pip' for kind, _ in events[bool(removed):])
+
+
+def test_installs_use_uv_when_available(monkeypatch):
+    monkeypatch.setenv('UV', installer.sys.executable)  # any existing file stands in for uv
+    monkeypatch.delenv('UV_HTTP_TIMEOUT', raising=False)
+    monkeypatch.setattr(installer, 'ensure_pip', lambda: pytest.fail('uv needs no pip'))
+    cmd, env = installer.pip_command('install', ['torch==2.8.0'], ['--index-url', 'https://x/cu128', '--force-reinstall'])
+    assert cmd == [installer.sys.executable, 'pip', 'install', '--python', installer.sys.executable,
+                   '--index-url', 'https://x/cu128', '--reinstall', 'torch==2.8.0']
+    assert env['UV_HTTP_TIMEOUT'] == '120'
+    # uv's --upgrade would upgrade every dependency (and replace the CUDA torch); only the named ones
+    cmd, _ = installer.pip_command('install', ["numpy>=2; sys_platform != 'darwin'", 'Ruamel_Yaml>=0.19'], ['--upgrade'])
+    assert '--upgrade' not in cmd
+    assert cmd[5:9] == ['--upgrade-package', 'numpy', '--upgrade-package', 'ruamel-yaml']
+    cmd, _ = installer.pip_command('uninstall', ['whisperx'])
+    assert cmd[1:3] == ['pip', 'uninstall'] and '-y' not in cmd
+
+
+def test_installs_fall_back_to_pip_and_add_it_when_missing(monkeypatch):
+    monkeypatch.delenv('UV', raising=False)
+    monkeypatch.setattr(installer.shutil, 'which', lambda name: None)
+    monkeypatch.setattr(installer.importlib.util, 'find_spec', lambda name: None)
+    ran = []
+    monkeypatch.setattr(installer, 'run', lambda cmd, **kwargs: ran.append(cmd))
+    cmd, _ = installer.pip_command('install', ['torch'], ['--force-reinstall', '--upgrade'])
+    assert ran == [[installer.sys.executable, '-m', 'ensurepip', '--upgrade']]
+    assert cmd[:4] == [installer.sys.executable, '-m', 'pip', 'install']
+    assert cmd[-3:] == ['--force-reinstall', '--upgrade', 'torch']
+    cmd, _ = installer.pip_command('uninstall', ['whisperx'])
+    assert cmd[-2:] == ['-y', 'whisperx']
 
 
 def _fake_distribution(name, *requires):
@@ -253,9 +288,9 @@ def test_apple_silicon_removes_whole_whisperx_stack_but_keeps_needed(monkeypatch
     monkeypatch.setattr(installer, 'package_version', installed.get)
     monkeypatch.setattr(installer, 'required_by_other_packages', lambda names: {'ctranslate2'})
     calls = []
-    monkeypatch.setattr(installer, 'run', lambda cmd, **kwargs: calls.append(cmd))
+    monkeypatch.setattr(installer, 'pip_uninstall', lambda packages: calls.append(packages))
     installer.remove_whisperx_for_mlx()
-    removed = calls[0][calls[0].index('-y') + 1:]
+    removed = calls[0]
     assert 'ctranslate2' not in removed
     assert set(removed) == set(installer.WHISPERX_ONLY_PACKAGES) - {'ctranslate2'}
     assert {'pyannote-audio', 'faster-whisper', 'torchcodec', 'whisperx'} <= set(removed)
@@ -887,7 +922,7 @@ def test_mlx_cleanup_keeps_transitive_dependencies_and_handles_cycles(monkeypatc
     installed = {'faster-whisper': '1', 'ctranslate2': '1', 'whisperx': '1', 'torchcodec': '1'}
     monkeypatch.setattr(installer, 'package_version', installed.get)
     calls = []
-    monkeypatch.setattr(installer, 'run', lambda cmd, **kwargs: calls.append(cmd))
+    monkeypatch.setattr(installer, 'pip_uninstall', lambda packages: calls.append(packages))
     installer.remove_whisperx_for_mlx()
-    removed = set(calls[0][calls[0].index('-y') + 1:])
+    removed = set(calls[0])
     assert removed == ({'whisperx', 'torchcodec'} if external else set(installed))

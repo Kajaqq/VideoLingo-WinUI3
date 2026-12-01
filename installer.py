@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import importlib.util
 import importlib.metadata as metadata
 import json
 import os
@@ -60,27 +61,57 @@ def run(cmd: list[str], retries: int = 0, env: dict[str, str] | None = None) -> 
     raise subprocess.CalledProcessError(proc.returncode, cmd)
 
 
+def find_uv() -> str | None:
+    """uv sets UV for the commands it runs; otherwise look on PATH."""
+    uv = os.environ.get("UV")
+    if uv and Path(uv).is_file():
+        return uv
+    return shutil.which("uv")
+
+
+def ensure_pip() -> None:
+    """Environments made by `uv venv` or `uv sync` have no pip; add it when uv is not there to install."""
+    if importlib.util.find_spec("pip") is None:
+        run([sys.executable, "-m", "ensurepip", "--upgrade"])
+
+
+def pip_command(action: str, packages: list[str], options: list[str] | None = None) -> tuple[list[str], dict[str, str]]:
+    """The install/uninstall command for this environment: `uv pip` when uv is available, else pip."""
+    env = os.environ.copy()
+    options = list(options or [])
+    uv = find_uv()
+    if uv:
+        # uv has no --retries/--timeout flags and calls --force-reinstall --reinstall
+        env.setdefault("UV_HTTP_TIMEOUT", "120")
+        env.setdefault("UV_HTTP_RETRIES", "5")
+        options = ["--reinstall" if opt == "--force-reinstall" else opt for opt in options]
+        if "--upgrade" in options:
+            # uv's --upgrade upgrades every dependency (it would swap the CUDA torch build for
+            # PyPI's); pip upgrades only the packages named, so upgrade just those
+            options.remove("--upgrade")
+            for name in filter(None, map(requirement_name, packages)):
+                options += ["--upgrade-package", name]
+        return [uv, "pip", action, "--python", sys.executable, *options, *packages], env
+    ensure_pip()
+    env.setdefault("PIP_NO_INPUT", "1")
+    base = [sys.executable, "-m", "pip", action, "--disable-pip-version-check"]
+    if action == "install":
+        base += ["--prefer-binary", "--retries", "5", "--timeout", "120"]
+    else:
+        base.append("-y")
+    return base + options + packages, env
+
+
 def pip_install(packages: list[str], retries: int = 2, extra_args: list[str] | None = None) -> None:
     if not packages:
         return
-    cmd = [
-        sys.executable,
-        "-m",
-        "pip",
-        "install",
-        "--disable-pip-version-check",
-        "--prefer-binary",
-        "--retries",
-        "5",
-        "--timeout",
-        "120",
-    ]
-    if extra_args:
-        cmd.extend(extra_args)
-    cmd.extend(packages)
-    env = os.environ.copy()
-    env.setdefault("PIP_NO_INPUT", "1")
+    cmd, env = pip_command("install", packages, extra_args)
     run(cmd, retries=retries, env=env)
+
+
+def pip_uninstall(packages: list[str]) -> None:
+    cmd, env = pip_command("uninstall", packages)
+    run(cmd, env=env)
 
 
 def soft_pip_install(packages: list[str], retries: int = 1, extra_args: list[str] | None = None) -> bool:
@@ -266,7 +297,7 @@ def remove_whisperx_for_mlx() -> None:
     print("  To keep using WhisperX on this Mac, create a separate environment and follow "
           "docs/pages/docs/whisperx-manual.en-US.md. This installer will not install WhisperX again.")
     if removable:
-        run([sys.executable, "-m", "pip", "uninstall", "-y", *removable])
+        pip_uninstall(removable)
 
 
 def detect_nvidia_gpu() -> bool:
@@ -326,8 +357,9 @@ def maybe_configure_mirror(auto_mirror: bool) -> None:
         print(f"  Warning: mirror selection failed: {exc}")
         return
     if url:
-        # Inherited by every pip child of this process; explicit --index-url (PyTorch) still wins.
+        # Inherited by every pip/uv child of this process; explicit --index-url (PyTorch) still wins.
         os.environ["PIP_INDEX_URL"] = url
+        os.environ["UV_DEFAULT_INDEX"] = url
         print(f"  Using {url} for this install only.")
 
 
