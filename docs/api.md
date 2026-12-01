@@ -120,6 +120,40 @@ whether it is set. `PATCH /settings` changes several dotted keys, the names used
   `pause_after_translate`, `subtitle.*_video_subtitles`, `subtitle.target_multiplier`,
   `subtitle.style.*`) may be missing from the file and are then added.
 - Send only the keys that changed; masked secrets are never sent back.
+- Settings with fixed choices (`whisper.runtime`, `whisper.backend`, `whisper.mai_provider`,
+  `subtitle.*_video_subtitles`, `ytb_resolution`) must be one of them (`422` otherwise).
+
+Helpers for a settings page:
+
+| Request | Result |
+|---|---|
+| `GET /settings/options` | `recognition_languages` (`code`, `label`), `enums` (the fixed choices above), `whisperx_installed`, `demucs_available`, `video_formats`, `audio_formats` |
+| `POST /settings/check-llm` | `{"ok", "error"}`: one test request to the configured LLM, never from the cache |
+| `GET /settings/llm-models` | `{"models": [...]}` from the base URL's `/models`; empty when it can not be read |
+| `POST /settings/detect-azure-region` | `{"region"}`: the region of the saved `whisper.mai_api_key`, saved to `whisper.mai_region` when found |
+
+## Input and results state
+
+`GET /input` returns the prepared input: `kind` (`video`, `audio`, `subtitle`, or `null`),
+the absolute `media` path, the user's `subtitles` file, and an `error` when `output/` holds
+more than one candidate. `/status` also reports `transcribed` (`src.srt` exists) and
+`subtitled` (the subtitle stage finished), the same checks as the Streamlit page.
+
+## Review checkpoints in a client
+
+Instead of editing the files by hand at the `pause_before_translate` / `pause_after_translate`
+pauses, a client can use:
+
+```http
+GET /review/terminology        -> {"theme": "...", "terms": [{"src", "tgt", "note"}]}
+PUT /review/terminology        {"terms": [...], "theme": "optional"}
+GET /review/translation        -> {"rows": [{"source", "translation"}]}
+PUT /review/translation        {"rows": [...]}
+```
+
+`GET` returns `404` until the file exists. `PUT` is accepted while the task is paused at the
+matching checkpoint, or while nothing runs (`409` otherwise). The translation rows and their
+sources must stay as they are, and no translation may be emptied (`422`). Then `POST /resume`.
 
 ## Existing subtitles
 

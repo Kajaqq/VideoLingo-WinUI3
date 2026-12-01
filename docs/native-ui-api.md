@@ -12,6 +12,11 @@ every runtime, and per translation chunk), the log tee, `/health`, `/shutdown`, 
 Host check and `VIDEOLINGO_API_TOKEN`. Differences: a new connection always starts with a
 `snapshot`; there is no `files` event (refresh `/status` on `step`/`state` events).
 
+Also implemented (tests in `tests/test_api_review.py`): `core/settings_options.py` (shared
+with the sidebar), `/settings/options`, `/settings/check-llm`, `/settings/llm-models`,
+`/settings/detect-azure-region`, enum checks in `PATCH /settings`, `GET /input`,
+`transcribed` / `subtitled` in `/status`, and `/review/terminology` / `/review/translation`.
+
 Goal: a native front end (WinUI 3 / WPF) that
 talks only to `uv run start.py --api` and never reads or writes `config.yaml` or `output/` itself.
 

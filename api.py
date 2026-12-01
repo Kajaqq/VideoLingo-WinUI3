@@ -201,7 +201,18 @@ def status():
         "error": runner.error_msg or None,
         "pause_message": runner.pause_message or None,
         "files": files,
+        **stage_results(files),
     }
+
+
+def stage_results(files):
+    """Which stages have their results in output/, the same checks as the Streamlit page."""
+    from core._1_ytdlp import is_audio_only_input
+    from core.utils.models import _TEXT_DONE_MARKER
+    transcribed = "src.srt" in files
+    subtitled = Path(_TEXT_DONE_MARKER).exists() or (
+        transcribed and "trans.srt" in files and ("output_sub.mp4" in files or is_audio_only_input()))
+    return {"transcribed": transcribed, "subtitled": subtitled}
 
 
 @app.post("/pause")
@@ -251,7 +262,7 @@ def addable_keys():
 
 
 def is_secret(name):
-    return name == "key" or name.endswith(("_key", "token"))
+    return name == "key" or name.endswith(("_key", "token", "_api"))
 
 
 def masked_settings(data, prefix="", secrets=None):
@@ -290,6 +301,10 @@ def get_settings():
 @app.patch("/settings")
 def patch_settings(request: SettingsPatch):
     """Change several settings at once: all or nothing, only while no operation is active."""
+    from core.settings_options import enum_settings
+    for key, allowed in enum_settings().items():
+        if key in request.changes and request.changes[key] not in allowed:
+            raise HTTPException(422, f"'{key}' must be one of {', '.join(allowed)}")
     with operation_lock:
         require_idle()
         try:
@@ -301,6 +316,166 @@ def patch_settings(request: SettingsPatch):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return settings_response()
+
+
+@app.get("/settings/options")
+def settings_options():
+    """Choices for the settings dropdowns, and which optional packages are installed."""
+    from core.settings_options import setting_options
+    return setting_options(load_key("whisper.language"))
+
+
+@app.post("/settings/check-llm")
+def check_llm():
+    """One test request to the configured LLM, never answered from the cache."""
+    from core.settings_options import check_api
+    ok, error = check_api()
+    return {"ok": ok, "error": error or None}
+
+
+@app.get("/settings/llm-models")
+def llm_models():
+    """Model names from the configured base URL's /models; empty when it can not be read."""
+    from core.settings_options import fetch_model_list
+    return {"models": fetch_model_list(load_key("api.base_url"), load_key("api.key"))}
+
+
+@app.post("/settings/detect-azure-region")
+def detect_azure_region():
+    """Find the region of the saved Azure Speech key (MAI) and save it."""
+    from core.asr_backend.mai_asr import detect_region
+    key = str(load_config()[0].get("whisper", {}).get("mai_api_key") or "").strip()
+    if not key:
+        raise HTTPException(422, "Save whisper.mai_api_key first.")
+    region = detect_region(key)
+    if region:
+        with operation_lock:
+            require_idle()
+            update_keys({"whisper.mai_region": region}, addable=addable_keys())
+    return {"region": region}
+
+
+# ------------
+# input and review checkpoints
+# ------------
+
+@app.get("/input")
+def input_state():
+    """The prepared input: kind is video, audio, subtitle, or null before an input is prepared."""
+    from core._1_ytdlp import find_media_file, find_subtitle_file
+    try:
+        media, kind = find_media_file()
+    except ValueError as exc:
+        error = None if "No media file found" in str(exc) else str(exc)
+        return {"kind": None, "media": None, "subtitles": None, "error": error}
+    subtitles = find_subtitle_file()
+    return {"kind": kind, "media": str(Path(media).resolve()),
+            "subtitles": str(Path(subtitles).resolve()) if subtitles else None, "error": None}
+
+
+def review_allowed(messages):
+    """Edits are allowed while paused at the matching checkpoint, or while nothing is active."""
+    if runner.is_active and not (runner.state == "paused" and runner.pause_message in messages):
+        raise HTTPException(409, "The review files can only be changed at their pause, or while nothing runs.")
+
+
+class Term(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    src: str
+    tgt: str
+    note: str
+
+
+class TerminologyBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    terms: list[Term]
+    theme: str | None = None
+
+
+class TranslationRow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str
+    translation: str
+
+
+class TranslationBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rows: list[TranslationRow]
+
+
+def read_terminology():
+    from core.utils.models import _4_1_TERMINOLOGY
+    path = Path(_4_1_TERMINOLOGY)
+    if not path.is_file():
+        raise HTTPException(404, "No terminology yet: it is written before the translation.")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise HTTPException(409, f"terminology.json can not be read: {exc}") from exc
+    return path, data if isinstance(data, dict) else {}
+
+
+@app.get("/review/terminology")
+def get_terminology():
+    _, data = read_terminology()
+    terms = data.get("terms") if isinstance(data.get("terms"), list) else []
+    return {"theme": data.get("theme"), "terms": terms}
+
+
+@app.put("/review/terminology")
+def put_terminology(body: TerminologyBody):
+    """Replace the terms (and optionally the theme); other keys of the file are kept."""
+    from core.pipeline import REVIEW_TERMINOLOGY, INVALID_TERMINOLOGY
+    with operation_lock:
+        review_allowed((REVIEW_TERMINOLOGY, INVALID_TERMINOLOGY))
+        path, data = read_terminology()
+        data["terms"] = [term.model_dump() for term in body.terms]
+        if body.theme is not None:
+            data["theme"] = body.theme
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=4), encoding="utf-8")
+        os.replace(tmp, path)
+    return get_terminology()
+
+
+def translation_rows():
+    from core.pipeline import read_translation
+    from core.utils.models import _4_2_TRANSLATION
+    if not Path(_4_2_TRANSLATION).is_file():
+        raise HTTPException(404, "No translation results yet.")
+    try:
+        source, translation = read_translation()
+    except Exception as exc:
+        raise HTTPException(409, f"translation_results.xlsx can not be read: {type(exc).__name__}: {exc}") from exc
+    return source, translation
+
+
+@app.get("/review/translation")
+def get_translation():
+    source, translation = translation_rows()
+    return {"rows": [{"source": s, "translation": t} for s, t in zip(source, translation)]}
+
+
+@app.put("/review/translation")
+def put_translation(body: TranslationBody):
+    """Replace the translations; the rows and their sources must stay as they are, none emptied."""
+    import pandas as pd
+    from core.pipeline import REVIEW_TRANSLATION, INVALID_TRANSLATION
+    from core.utils.models import _4_2_TRANSLATION
+    with operation_lock:
+        review_allowed((REVIEW_TRANSLATION, INVALID_TRANSLATION))
+        source, translation = translation_rows()
+        if [row.source.strip() for row in body.rows] != source:
+            raise HTTPException(422, "The rows or their sources have changed.")
+        for number, (before, row) in enumerate(zip(translation, body.rows), 1):
+            if before and not row.translation.strip():
+                raise HTTPException(422, f"The translation of row {number} is empty.")
+        df = pd.read_excel(_4_2_TRANSLATION)
+        df["Translation"] = [row.translation.strip() for row in body.rows]
+        tmp = _4_2_TRANSLATION + ".tmp.xlsx"
+        df.to_excel(tmp, index=False)
+        os.replace(tmp, _4_2_TRANSLATION)
+    return get_translation()
 
 
 @app.get("/files/{name}")
