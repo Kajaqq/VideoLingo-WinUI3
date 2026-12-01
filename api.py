@@ -545,7 +545,8 @@ async def events(request: Request, after: int | None = None, follow: bool = True
             for seq, kind, data in batch:
                 yield sse(seq, kind, data)
                 last = seq
-            if not follow or await request.is_disconnected():
+            # uvicorn waits for open connections on shutdown, so a live stream must end itself
+            if not follow or (server is not None and server.should_exit) or await request.is_disconnected():
                 return
             quiet = 0.0 if batch else quiet + 0.2
             if quiet >= 15:

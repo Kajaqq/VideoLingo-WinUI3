@@ -29,6 +29,9 @@ public sealed partial class ResultsPage : Page
     private TimeSpan _resumeAt;
     private bool _burned;
     private bool _loading;
+    private bool _reloadQueued; // a change arrived during a load: load again afterwards
+    private bool _shown; // false while another page is shown: the player keeps output/ closed
+    private Windows.Foundation.TypedEventHandler<MediaPlayer, object>? _resumeHandler;
 
     private static AppServices Services => App.Services;
     private static TaskState Work => Services.TaskState;
@@ -49,6 +52,7 @@ public sealed partial class ResultsPage : Page
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
+        _shown = true;
         Work.PropertyChanged += Work_PropertyChanged;
         await Work.RefreshInputAsync();
         await LoadAsync();
@@ -56,6 +60,8 @@ public sealed partial class ResultsPage : Page
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        _shown = false;
+        _reloadQueued = false;
         Work.PropertyChanged -= Work_PropertyChanged;
         Release();
     }
@@ -73,6 +79,11 @@ public sealed partial class ResultsPage : Page
     private async Task LoadAsync()
     {
         if (_loading)
+        {
+            _reloadQueued = true;
+            return;
+        }
+        if (!_shown)
             return;
         _loading = true;
         try
@@ -88,6 +99,8 @@ public sealed partial class ResultsPage : Page
             ArchiveButton.IsEnabled = !Work.Active && (files.Count > 0 || Work.Input?.Kind is not null);
 
             _burned = await BurnedAsync();
+            if (!_shown)
+                return; // left the page while waiting
             OpenVideoButton.Visibility = _burned && files.Contains("output_sub.mp4") ? Visibility.Visible : Visibility.Collapsed;
 
             if (!has)
@@ -116,6 +129,11 @@ public sealed partial class ResultsPage : Page
         finally
         {
             _loading = false;
+            if (_reloadQueued && _shown)
+            {
+                _reloadQueued = false;
+                await LoadAsync();
+            }
         }
     }
 
@@ -165,7 +183,7 @@ public sealed partial class ResultsPage : Page
     private void Play(string srt)
     {
         CloseSource();
-        if (_media is null)
+        if (_media is null || !_shown)
             return;
         var source = _source = MediaSource.CreateFromUri(new Uri(_media));
         source.ExternalTimedTextSources.Add(TimedTextSource.CreateFromUri(new Uri(srt)));
@@ -181,8 +199,11 @@ public sealed partial class ResultsPage : Page
             void Opened(MediaPlayer player, object _)
             {
                 player.MediaOpened -= Opened;
+                if (_resumeHandler == Opened)
+                    _resumeHandler = null;
                 player.PlaybackSession.Position = resumeAt;
             }
+            _resumeHandler = Opened;
             _player.MediaOpened += Opened;
         }
         _player.Source = item;
@@ -200,6 +221,11 @@ public sealed partial class ResultsPage : Page
     /// <summary>Clearing the player is not enough: the media file stays open until its source is disposed.</summary>
     private void CloseSource()
     {
+        if (_resumeHandler is not null)
+        {
+            _player.MediaOpened -= _resumeHandler; // a source that never opened must not seek the next one
+            _resumeHandler = null;
+        }
         _player.Pause();
         _player.Source = null;
         _source?.Dispose();

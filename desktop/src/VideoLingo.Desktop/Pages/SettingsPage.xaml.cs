@@ -203,8 +203,11 @@ public sealed partial class SettingsPage : Page
     {
         var ready = Services.Backend.State == BackendState.Ready && _loaded;
         ConfigPanel.IsEnabled = ready;
+        var waiting = Loc.Get("SettingsWaitingForBackend");
         if (!ready && Services.Backend.State != BackendState.Ready)
-            ShowStatus(InfoBarSeverity.Informational, Loc.Get("SettingsWaitingForBackend"), null);
+            ShowStatus(InfoBarSeverity.Informational, waiting, null);
+        else if (StatusBar.IsOpen && StatusBar.Title == waiting)
+            StatusBar.IsOpen = false; // only the waiting notice; errors and results stay
         UpdateSaveBar();
     }
 

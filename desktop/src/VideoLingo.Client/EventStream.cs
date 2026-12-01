@@ -43,6 +43,7 @@ public sealed class EventStream(HttpClient http)
         while (!ct.IsCancellationRequested)
         {
             HttpResponseMessage? response = null;
+            Stream body;
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, "events");
@@ -51,6 +52,7 @@ public sealed class EventStream(HttpClient http)
                 response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (!response.IsSuccessStatusCode)
                     throw await ApiException.FromResponseAsync(response, ct);
+                body = await response.Content.ReadAsStreamAsync(ct);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -63,8 +65,7 @@ public sealed class EventStream(HttpClient http)
 
             using (response)
             {
-                var stream = await response.Content.ReadAsStreamAsync(ct);
-                var parser = SseParser.Create(stream, (_, data) => JsonDocument.Parse(data.ToArray()).RootElement.Clone());
+                var parser = SseParser.Create(body, (_, data) => JsonDocument.Parse(data.ToArray()).RootElement.Clone());
                 await using var items = parser.EnumerateAsync(ct).GetAsyncEnumerator(ct);
                 while (true)
                 {
