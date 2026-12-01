@@ -73,12 +73,18 @@ def _version(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+def _parse(raw):
+    # Like reading in text mode: CRLF files must not leave \r in the comments that are written back
+    return yaml.load(raw.decode('utf-8').replace('\r\n', '\n'))
+
+
 def load_config():
     """(data, version) from one read of config.yaml; version is the SHA-256 of its bytes."""
+    # The shared YAML instance is not thread-safe: parse under the lock too
     with lock:
         with open(CONFIG_PATH, 'rb') as file:
             raw = file.read()
-    return yaml.load(raw.decode('utf-8')), _version(raw)
+        return _parse(raw), _version(raw)
 
 
 def _check_type(key, current, value):
@@ -118,7 +124,7 @@ def update_keys(changes, expected_version=None, addable=None):
             raw = file.read()
         if expected_version is not None and _version(raw) != expected_version:
             raise ConfigConflict("config.yaml changed since it was read")
-        data = yaml.load(raw.decode('utf-8'))
+        data = _parse(raw)
 
         for key, value in changes.items():
             keys = key.split('.')

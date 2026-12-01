@@ -50,6 +50,110 @@
   <data name="BackendNotInstalledMessage" xml:space="preserve"><value>Install it once in a terminal, then restart the backend. {0}</value></data>
   <data name="BackendInstall" xml:space="preserve"><value>Install in a terminal</value></data>
 
+  <!-- Settings page -->
+  <data name="SettingsTitle.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsSave.Content" xml:space="preserve"><value>Save</value></data>
+  <data name="SettingsRevert.Content" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="SettingsUnsaved" xml:space="preserve"><value>{0} unsaved change(s)</value></data>
+  <data name="SettingsSaved" xml:space="preserve"><value>Settings saved.</value></data>
+  <data name="SettingsSaveFailed" xml:space="preserve"><value>The settings could not be saved.</value></data>
+  <data name="SettingsLoadFailed" xml:space="preserve"><value>The settings could not be loaded.</value></data>
+  <data name="SettingsBusy" xml:space="preserve"><value>Settings can't be saved while a task is running. Wait until it finishes or stop it.</value></data>
+  <data name="SettingsWaitingForBackend" xml:space="preserve"><value>The settings can be edited once the backend is running.</value></data>
+  <data name="SettingsConflictTitle" xml:space="preserve"><value>Settings changed elsewhere</value></data>
+  <data name="SettingsConflictMessage" xml:space="preserve"><value>config.yaml was changed by another program (for example the Streamlit page) after it was loaded here. Reload it to see those changes; your unsaved edits here are discarded.</value></data>
+  <data name="SettingsConflictReload" xml:space="preserve"><value>Reload</value></data>
+  <data name="SettingsConflictKeep" xml:space="preserve"><value>Keep editing</value></data>
+  <data name="SettingsSecretSaved" xml:space="preserve"><value>Saved (hidden). Type to replace it.</value></data>
+  <data name="SettingsSecretEmpty" xml:space="preserve"><value>Not set</value></data>
+
+  <data name="SettingsLlm.Text" xml:space="preserve"><value>Translation model (LLM)</value></data>
+  <data name="SettingsApiKey.Header" xml:space="preserve"><value>API key</value></data>
+  <data name="SettingsBaseUrl.Header" xml:space="preserve"><value>Base URL</value></data>
+  <data name="SettingsBaseUrl.Description" xml:space="preserve"><value>OpenAI-compatible; /v1/chat/completions is added automatically.</value></data>
+  <data name="SettingsModel.Header" xml:space="preserve"><value>Model</value></data>
+  <data name="SettingsFetchModels.Content" xml:space="preserve"><value>Fetch list</value></data>
+  <data name="SettingsNoModels" xml:space="preserve"><value>No models could be fetched. Check the API key and base URL.</value></data>
+  <data name="SettingsJson.Header" xml:space="preserve"><value>JSON mode</value></data>
+  <data name="SettingsJson.Description" xml:space="preserve"><value>Turn on if the model supports JSON output mode.</value></data>
+  <data name="SettingsCheckLlm.Header" xml:space="preserve"><value>Check the connection</value></data>
+  <data name="SettingsCheckLlm.Description" xml:space="preserve"><value>Saves the settings, then sends one test request.</value></data>
+  <data name="SettingsCheckLlmButton.Content" xml:space="preserve"><value>Check</value></data>
+  <data name="SettingsCheckOk" xml:space="preserve"><value>The model answered correctly.</value></data>
+  <data name="SettingsCheckFailed" xml:space="preserve"><value>The check failed.</value></data>
+
+  <data name="SettingsRecognition.Text" xml:space="preserve"><value>Speech recognition</value></data>
+  <data name="SettingsLanguage.Header" xml:space="preserve"><value>Spoken language</value></data>
+  <data name="SettingsLanguage.Description" xml:space="preserve"><value>Auto detects it; set it for subtitles you bring yourself.</value></data>
+  <data name="SettingsRuntime.Header" xml:space="preserve"><value>Recognition</value></data>
+  <data name="SettingsRuntime.Description" xml:space="preserve"><value>Local runs best on an NVIDIA GPU; the cloud services need their own API key.</value></data>
+  <data name="Runtime_local" xml:space="preserve"><value>Local</value></data>
+  <data name="Runtime_elevenlabs" xml:space="preserve"><value>ElevenLabs</value></data>
+  <data name="Runtime_mai" xml:space="preserve"><value>MAI-Transcribe-2</value></data>
+  <data name="SettingsLocalBackend.Header" xml:space="preserve"><value>Local model</value></data>
+  <data name="Backend_qwen" xml:space="preserve"><value>Qwen3-ASR + ForcedAligner (default)</value></data>
+  <data name="Backend_whisperx" xml:space="preserve"><value>WhisperX (manual install)</value></data>
+  <data name="SettingsWhisperxMissing.Title" xml:space="preserve"><value>WhisperX is not installed.</value></data>
+  <data name="SettingsWhisperxMissing.Message" xml:space="preserve"><value>Install its packages yourself (docs/pages/docs/whisperx-manual.en-US.md) or choose Qwen3-ASR.</value></data>
+  <data name="SettingsElevenLabsKey.Header" xml:space="preserve"><value>ElevenLabs API key</value></data>
+  <data name="SettingsMaiProvider.Header" xml:space="preserve"><value>MAI provider</value></data>
+  <data name="MaiProvider_azure" xml:space="preserve"><value>Azure Speech</value></data>
+  <data name="MaiProvider_openrouter" xml:space="preserve"><value>OpenRouter</value></data>
+  <data name="SettingsOpenRouterKey.Header" xml:space="preserve"><value>OpenRouter API key</value></data>
+  <data name="SettingsOpenRouterKey.Description" xml:space="preserve"><value>Audio is sent to OpenRouter and may incur charges.</value></data>
+  <data name="SettingsAzureKey.Header" xml:space="preserve"><value>Azure Speech key</value></data>
+  <data name="SettingsAzureKey.Description" xml:space="preserve"><value>From an Azure Speech resource in a region where MAI-Transcribe-2 is available.</value></data>
+  <data name="SettingsAzureRegion.Header" xml:space="preserve"><value>Azure region or endpoint</value></data>
+  <data name="SettingsAzureRegion.Description" xml:space="preserve"><value>For example eastus. Leave empty to detect it from the key.</value></data>
+  <data name="SettingsDetectRegion.Content" xml:space="preserve"><value>Detect</value></data>
+  <data name="SettingsRegionNotFound" xml:space="preserve"><value>The region could not be detected. Check the key or enter the region yourself.</value></data>
+  <data name="SettingsDemucs.Header" xml:space="preserve"><value>Vocal separation</value></data>
+  <data name="SettingsDemucs.Description" xml:space="preserve"><value>Helps with loud background noise; takes longer.</value></data>
+  <data name="SettingsDemucsMissing" xml:space="preserve"><value>Not available in this installation.</value></data>
+
+  <data name="SettingsTranslation.Text" xml:space="preserve"><value>Translation</value></data>
+  <data name="SettingsTargetLanguage.Header" xml:space="preserve"><value>Target language</value></data>
+  <data name="SettingsTargetLanguage.Description" xml:space="preserve"><value>In plain words, as long as the model understands it, e.g. German or 简体中文.</value></data>
+  <data name="SettingsTranslationStyle.Header" xml:space="preserve"><value>Translation style</value></data>
+  <data name="SettingsTranslationStyle.Description" xml:space="preserve"><value>Optional, e.g. colloquial, short sentences.</value></data>
+  <data name="SettingsPauseBefore.Header" xml:space="preserve"><value>Review terminology before translating</value></data>
+  <data name="SettingsPauseBefore.Description" xml:space="preserve"><value>Pauses after the terms are extracted so you can edit them on the Review page.</value></data>
+  <data name="SettingsPauseAfter.Header" xml:space="preserve"><value>Review the translation</value></data>
+  <data name="SettingsPauseAfter.Description" xml:space="preserve"><value>Pauses after translating so you can edit lines on the Review page before the subtitles are made.</value></data>
+
+  <data name="SettingsSubtitles.Text" xml:space="preserve"><value>Subtitles</value></data>
+  <data name="SettingsMaxSplit.Header" xml:space="preserve"><value>Rough cut length</value></data>
+  <data name="SettingsMaxSplit.Description" xml:space="preserve"><value>Words per chunk before translation (18–25 suggested).</value></data>
+  <data name="SettingsMaxLength.Header" xml:space="preserve"><value>Line width</value></data>
+  <data name="SettingsMaxLength.Description" xml:space="preserve"><value>As drawn: a Latin letter is about 1, 80 fills one row of a landscape video.</value></data>
+  <data name="SettingsLengthDefaults.Header" xml:space="preserve"><value>Subtitle length defaults</value></data>
+  <data name="SettingsRestoreDefaults.Content" xml:space="preserve"><value>Restore 20 / 80</value></data>
+  <data name="SettingsBurn.Header" xml:space="preserve"><value>Burn subtitles into the video</value></data>
+  <data name="SettingsBurn.Description" xml:space="preserve"><value>Makes output_sub.mp4; takes longer. Subtitle files are always made.</value></data>
+  <data name="SettingsBurnOptions.Header" xml:space="preserve"><value>Burned subtitles</value></data>
+  <data name="SettingsBurnOptions.Description" xml:space="preserve"><value>Which lines to burn in, and how they look.</value></data>
+  <data name="SettingsBurnMode.Header" xml:space="preserve"><value>Lines in the video</value></data>
+  <data name="BurnMode_bilingual" xml:space="preserve"><value>Bilingual</value></data>
+  <data name="BurnMode_translation" xml:space="preserve"><value>Translation only</value></data>
+  <data name="BurnMode_source" xml:space="preserve"><value>Source only</value></data>
+  <data name="SettingsSourceStyle.Header" xml:space="preserve"><value>Source line</value></data>
+  <data name="SettingsSourceStyle.Description" xml:space="preserve"><value>Font (empty = built-in typesetting), size, colour.</value></data>
+  <data name="SettingsTranslationStyleCard.Header" xml:space="preserve"><value>Translated line</value></data>
+  <data name="SettingsTranslationStyleCard.Description" xml:space="preserve"><value>Font (empty = built-in typesetting), size, colour.</value></data>
+  <data name="SettingsFontName.PlaceholderText" xml:space="preserve"><value>Built-in</value></data>
+
+  <data name="SettingsApp.Text" xml:space="preserve"><value>Desktop app</value></data>
+  <data name="SettingsRepo.Header" xml:space="preserve"><value>VideoLingo folder</value></data>
+  <data name="SettingsRepo.Description" xml:space="preserve"><value>The folder with start.py and api.py. Empty: found next to the app.</value></data>
+  <data name="SettingsPython.Header" xml:space="preserve"><value>Python (advanced)</value></data>
+  <data name="SettingsPython.Description" xml:space="preserve"><value>A Python 3.12 with VideoLingo installed; runs api.py directly instead of uv run start.py.</value></data>
+  <data name="SettingsPythonPlaceholder" xml:space="preserve"><value>Empty: uv run start.py</value></data>
+  <data name="SettingsBrowse.Content" xml:space="preserve"><value>Browse…</value></data>
+  <data name="SettingsRestartBackend.Header" xml:space="preserve"><value>Backend</value></data>
+  <data name="SettingsRestartBackend.Description" xml:space="preserve"><value>Applies the two settings above.</value></data>
+  <data name="SettingsRestartBackendButton.Content" xml:space="preserve"><value>Save and restart backend</value></data>
+  <data name="SettingsRepoInvalid" xml:space="preserve"><value>That folder has no start.py and api.py.</value></data>
+
   <!-- Log page -->
   <data name="LogTitle.Text" xml:space="preserve"><value>Backend log</value></data>
   <data name="LogFollow.Header" xml:space="preserve"><value>Follow new lines</value></data>

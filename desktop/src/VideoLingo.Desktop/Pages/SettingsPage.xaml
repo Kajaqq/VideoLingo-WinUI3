@@ -2,9 +2,194 @@
 <Page
     x:Class="VideoLingo.Desktop.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Padding="{StaticResource PagePadding}" Spacing="8">
-        <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="Not built yet." />
-    </StackPanel>
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+
+    <Page.Resources>
+        <Style x:Key="GroupHeader" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="Margin" Value="1,24,0,6" />
+        </Style>
+        <x:Double x:Key="FieldWidth">320</x:Double>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header with save bar -->
+        <Grid Padding="36,24,36,8" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Uid="SettingsTitle" Style="{StaticResource TitleTextBlockStyle}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock x:Name="ChangesText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button x:Name="RevertButton" x:Uid="SettingsRevert" Click="Revert_Click" IsEnabled="False" />
+                <Button x:Name="SaveButton" x:Uid="SettingsSave" Click="Save_Click" IsEnabled="False" Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Padding="36,0,36,36" Spacing="{StaticResource SettingsCardSpacing}" MaxWidth="1000" HorizontalAlignment="Stretch">
+                <InfoBar x:Name="StatusBar" IsClosable="True" />
+
+                <ContentControl x:Name="ConfigPanel" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
+
+                    <!-- LLM -->
+                    <TextBlock x:Uid="SettingsLlm" Style="{StaticResource GroupHeader}" />
+                    <toolkit:SettingsCard x:Uid="SettingsApiKey">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8D7;" /></toolkit:SettingsCard.HeaderIcon>
+                        <PasswordBox x:Name="ApiKey" Width="{StaticResource FieldWidth}" PasswordChanged="Secret_Changed" Tag="api.key" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsBaseUrl">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE774;" /></toolkit:SettingsCard.HeaderIcon>
+                        <TextBox x:Name="BaseUrl" Width="{StaticResource FieldWidth}" TextChanged="Text_Changed" Tag="api.base_url" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsModel">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE945;" /></toolkit:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <AutoSuggestBox x:Name="Model" Width="{StaticResource FieldWidth}" TextChanged="Model_TextChanged" />
+                            <Button x:Name="FetchModels" x:Uid="SettingsFetchModels" Click="FetchModels_Click" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsJson">
+                        <ToggleSwitch x:Name="LlmJson" Toggled="Toggle_Changed" Tag="api.llm_support_json" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsCheckLlm">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ProgressRing x:Name="CheckRing" IsActive="False" Width="20" Height="20" />
+                            <Button x:Name="CheckLlm" x:Uid="SettingsCheckLlmButton" Click="CheckLlm_Click" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+
+                    <!-- Recognition -->
+                    <TextBlock x:Uid="SettingsRecognition" Style="{StaticResource GroupHeader}" />
+                    <toolkit:SettingsCard x:Uid="SettingsLanguage">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xF2B7;" /></toolkit:SettingsCard.HeaderIcon>
+                        <ComboBox x:Name="LanguageBox" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" SelectionChanged="Language_Changed" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsRuntime">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE720;" /></toolkit:SettingsCard.HeaderIcon>
+                        <ComboBox x:Name="Runtime" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" SelectionChanged="Choice_Changed" Tag="whisper.runtime" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="BackendCard" x:Uid="SettingsLocalBackend">
+                        <ComboBox x:Name="LocalBackend" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" SelectionChanged="Choice_Changed" Tag="whisper.backend" />
+                    </toolkit:SettingsCard>
+                    <InfoBar x:Name="WhisperxBar" x:Uid="SettingsWhisperxMissing" Severity="Warning" IsClosable="False" />
+                    <toolkit:SettingsCard x:Name="ElevenLabsCard" x:Uid="SettingsElevenLabsKey">
+                        <PasswordBox x:Name="ElevenLabsKey" Width="{StaticResource FieldWidth}" PasswordChanged="Secret_Changed" Tag="whisper.elevenlabs_api_key" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="MaiProviderCard" x:Uid="SettingsMaiProvider">
+                        <ComboBox x:Name="MaiProvider" Width="{StaticResource FieldWidth}" DisplayMemberPath="Label" SelectionChanged="Choice_Changed" Tag="whisper.mai_provider" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="OpenRouterCard" x:Uid="SettingsOpenRouterKey">
+                        <PasswordBox x:Name="OpenRouterKey" Width="{StaticResource FieldWidth}" PasswordChanged="Secret_Changed" Tag="whisper.mai_openrouter_api_key" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="AzureKeyCard" x:Uid="SettingsAzureKey">
+                        <PasswordBox x:Name="AzureKey" Width="{StaticResource FieldWidth}" PasswordChanged="Secret_Changed" Tag="whisper.mai_api_key" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="AzureRegionCard" x:Uid="SettingsAzureRegion">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="AzureRegion" Width="{StaticResource FieldWidth}" TextChanged="Text_Changed" Tag="whisper.mai_region" />
+                            <Button x:Name="DetectRegion" x:Uid="SettingsDetectRegion" Click="DetectRegion_Click" />
+                        </StackPanel>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="DemucsCard" x:Uid="SettingsDemucs">
+                        <ToggleSwitch x:Name="Demucs" Toggled="Toggle_Changed" Tag="demucs" />
+                    </toolkit:SettingsCard>
+
+                    <!-- Translation -->
+                    <TextBlock x:Uid="SettingsTranslation" Style="{StaticResource GroupHeader}" />
+                    <toolkit:SettingsCard x:Uid="SettingsTargetLanguage">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8C1;" /></toolkit:SettingsCard.HeaderIcon>
+                        <TextBox x:Name="TargetLanguage" Width="{StaticResource FieldWidth}" TextChanged="Text_Changed" Tag="target_language" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsTranslationStyle">
+                        <TextBox x:Name="TranslationStyle" Width="{StaticResource FieldWidth}" TextChanged="Text_Changed" Tag="translation_style" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsPauseBefore">
+                        <ToggleSwitch x:Name="PauseBefore" Toggled="Toggle_Changed" Tag="pause_before_translate" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsPauseAfter">
+                        <ToggleSwitch x:Name="PauseAfter" Toggled="Toggle_Changed" Tag="pause_after_translate" />
+                    </toolkit:SettingsCard>
+
+                    <!-- Subtitles -->
+                    <TextBlock x:Uid="SettingsSubtitles" Style="{StaticResource GroupHeader}" />
+                    <toolkit:SettingsCard x:Uid="SettingsMaxSplit">
+                        <NumberBox x:Name="MaxSplit" Minimum="8" Maximum="60" SpinButtonPlacementMode="Compact" Width="140" ValueChanged="Number_Changed" Tag="max_split_length" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsMaxLength">
+                        <NumberBox x:Name="MaxLength" Minimum="20" Maximum="200" SpinButtonPlacementMode="Compact" Width="140" ValueChanged="Number_Changed" Tag="subtitle.max_length" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsLengthDefaults">
+                        <Button x:Uid="SettingsRestoreDefaults" Click="RestoreLengths_Click" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Uid="SettingsBurn">
+                        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7F4;" /></toolkit:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="Burn" Toggled="Toggle_Changed" Tag="burn_subtitles" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsExpander x:Name="BurnOptions" x:Uid="SettingsBurnOptions">
+                        <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard x:Uid="SettingsBurnMode">
+                                <ComboBox x:Name="BurnMode" Width="220" DisplayMemberPath="Label" SelectionChanged="Choice_Changed" Tag="subtitle.sub_video_subtitles" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard x:Uid="SettingsSourceStyle">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox x:Name="SourceFont" x:Uid="SettingsFontName" Width="180" TextChanged="Text_Changed" Tag="subtitle.style.source.font_name" />
+                                    <NumberBox x:Name="SourceSize" Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact" Width="110" ValueChanged="Number_Changed" Tag="subtitle.style.source.font_size" />
+                                    <DropDownButton x:Name="SourceColorButton" Tag="subtitle.style.source.font_color">
+                                        <Border x:Name="SourceSwatch" Width="20" Height="14" CornerRadius="2" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        <DropDownButton.Flyout>
+                                            <Flyout>
+                                                <ColorPicker x:Name="SourceColor" IsAlphaEnabled="False" IsMoreButtonVisible="False" ColorChanged="Color_Changed" Tag="subtitle.style.source.font_color" />
+                                            </Flyout>
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+                                </StackPanel>
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard x:Uid="SettingsTranslationStyleCard">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox x:Name="TranslationFont" x:Uid="SettingsFontName" Width="180" TextChanged="Text_Changed" Tag="subtitle.style.translation.font_name" />
+                                    <NumberBox x:Name="TranslationSize" Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact" Width="110" ValueChanged="Number_Changed" Tag="subtitle.style.translation.font_size" />
+                                    <DropDownButton x:Name="TranslationColorButton">
+                                        <Border x:Name="TranslationSwatch" Width="20" Height="14" CornerRadius="2" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                        <DropDownButton.Flyout>
+                                            <Flyout>
+                                                <ColorPicker x:Name="TranslationColor" IsAlphaEnabled="False" IsMoreButtonVisible="False" ColorChanged="Color_Changed" Tag="subtitle.style.translation.font_color" />
+                                            </Flyout>
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+                                </StackPanel>
+                            </toolkit:SettingsCard>
+                        </toolkit:SettingsExpander.Items>
+                    </toolkit:SettingsExpander>
+                </StackPanel>
+                </ContentControl>
+
+                <!-- The desktop app itself -->
+                <TextBlock x:Uid="SettingsApp" Style="{StaticResource GroupHeader}" />
+                <toolkit:SettingsCard x:Uid="SettingsRepo">
+                    <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8B7;" /></toolkit:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="RepoPath" Width="{StaticResource FieldWidth}" />
+                        <Button x:Uid="SettingsBrowse" Click="BrowseRepo_Click" />
+                    </StackPanel>
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard x:Uid="SettingsPython">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="PythonPath" Width="{StaticResource FieldWidth}" />
+                        <Button x:Uid="SettingsBrowse" Click="BrowsePython_Click" />
+                    </StackPanel>
+                </toolkit:SettingsCard>
+                <toolkit:SettingsCard x:Uid="SettingsRestartBackend">
+                    <Button x:Uid="SettingsRestartBackendButton" Click="RestartBackend_Click" />
+                </toolkit:SettingsCard>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>

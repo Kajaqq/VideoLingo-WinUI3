@@ -146,3 +146,29 @@ def test_update_keys_without_version_and_float_from_int(tmp_path, monkeypatch):
     data, current = config_utils.load_config()
     assert data["subtitle"]["target_multiplier"] == 2.0 and isinstance(data["subtitle"]["target_multiplier"], float)
     assert version == current
+
+
+def test_crlf_config_is_written_like_update_key(tmp_path, monkeypatch):
+    """A Windows checkout has CRLF line ends; update_keys must not leave \\r in the comments."""
+    old, new = tmp_path / "old.yaml", tmp_path / "new.yaml"
+    for path in (old, new):
+        path.write_bytes(CONFIG.replace("\n", "\r\n").encode("utf-8"))
+    monkeypatch.setattr(config_utils, "CONFIG_PATH", str(old))
+    config_utils.update_key("api.model", "model-b")
+    monkeypatch.setattr(config_utils, "CONFIG_PATH", str(new))
+    config_utils.update_keys({"api.model": "model-b"})
+    assert new.read_bytes() == old.read_bytes()
+    assert b"\r\r" not in new.read_bytes() and b"# keep this comment" in new.read_bytes()
+    assert config_utils.load_config()[0]["api"]["model"] == "model-b"
+
+
+def test_parallel_reads_do_not_break_the_parser(tmp_path, monkeypatch):
+    """The shared ruamel instance is not thread-safe; parallel API requests must not corrupt a parse."""
+    from concurrent.futures import ThreadPoolExecutor
+    config = tmp_path / "config.yaml"
+    config.write_text(CONFIG, encoding="utf-8")
+    monkeypatch.setattr(config_utils, "CONFIG_PATH", str(config))
+    def read(i):
+        return config_utils.load_config()[0]["api"]["model"] if i % 2 else config_utils.load_key("api.model")
+    with ThreadPoolExecutor(16) as pool:
+        assert set(pool.map(read, range(400))) == {"model-a"}
