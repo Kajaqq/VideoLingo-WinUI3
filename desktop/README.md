@@ -43,10 +43,23 @@ The result is a self-contained folder in `desktop/publish/win-x64/` (about 280 M
 copied anywhere. Start `VideoLingo.exe`. The project adds `VideoLingo.pri` to that folder after
 publishing, because an unpackaged publish leaves it out and the app does not start without it.
 
+To build a release zip with the native AOT app and the Python backend beside it:
+
+```powershell
+scripts/build_desktop_zip.ps1
+```
+
+It publishes with the `win-x64-aot` profile and writes `dist/VideoLingo-win-x64-aot.zip`, which holds
+`VideoLingo/VideoLingo.exe` and the backend's git-tracked files in `VideoLingo/videolingo/`
+(without `desktop/` and `tests/`). Add `-SkipPublish` to zip an existing publish folder. The AOT
+app needs the Windows App SDK runtime installed; the backend's environment is installed on first
+start.
+
 ## How the app finds and runs the backend
 
 - **Repository:** the folder set under Settings → Backend. When none is set, the app looks for
-  `start.py` and `api.py` in the folders above `VideoLingo.exe`. If it finds none, a banner
+  `start.py` and `api.py` in a `videolingo` folder next to `VideoLingo.exe` (the release zip's
+  layout), then in the folders above `VideoLingo.exe`. If it finds none, a banner
   asks for the folder.
 - **Start:** `uv run start.py --check`, then `uv run start.py --api --port 0`. The server picks
   a free port and prints `VIDEOLINGO_API_READY port=N`. The app then checks `GET /health` for API
