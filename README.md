@@ -1,7 +1,5 @@
 # VideoLingo-WinUI3
 
-<div align="center">
-
 This is a fork of the VideoLingo project focused on adding a native Windows UI and improving performance and OpenRouter support.
 
 The fork introduces a WinUI 3 app that connects to the running FastAPI server and allows for easier subtitle generation without browser overhead. 
