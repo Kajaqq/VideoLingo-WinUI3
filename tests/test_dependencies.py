@@ -926,3 +926,16 @@ def test_mlx_cleanup_keeps_transitive_dependencies_and_handles_cycles(monkeypatc
     installer.remove_whisperx_for_mlx()
     removed = set(calls[0])
     assert removed == ({'whisperx', 'torchcodec'} if external else set(installed))
+
+
+def test_start_runs_videolingo_python_with_its_own_virtual_env(monkeypatch, tmp_path):
+    # `uv run start.py` points VIRTUAL_ENV at uv's throwaway script environment; a bare
+    # `uv pip install` (spaCy's model download) must not install there
+    spec = importlib.util.spec_from_file_location('start_script', ROOT / 'start.py')
+    start = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(start)
+    monkeypatch.setenv('VIRTUAL_ENV', str(tmp_path / 'uv-script-env'))
+    python = tmp_path / '.venv' / 'Scripts' / 'python.exe'
+    env = start.venv_environment(python)
+    assert env['VIRTUAL_ENV'] == str(tmp_path / '.venv')
+    assert env['PATH'].split(start.os.pathsep)[0] == str(python.parent)

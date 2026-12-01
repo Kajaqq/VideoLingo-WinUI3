@@ -33,9 +33,21 @@ def is_python_312(python: Path) -> bool:
         return False
 
 
+def venv_environment(python):
+    """Environment for running VideoLingo's Python. `uv run start.py` sets VIRTUAL_ENV to uv's
+    throwaway script environment, so a later `uv pip install` (spaCy's model download) would
+    install there instead of into VideoLingo's environment."""
+    venv = Path(python).parent.parent
+    env = os.environ.copy()
+    env["VIRTUAL_ENV"] = str(venv)
+    env["PATH"] = str(Path(python).parent) + os.pathsep + env.get("PATH", "")
+    env.pop("PYTHONHOME", None)
+    return env
+
+
 def is_healthy(python: Path) -> bool:
     return subprocess.run(
-        [str(python), "installer.py", "--quick-check", "--quiet"], cwd=ROOT
+        [str(python), "installer.py", "--quick-check", "--quiet"], cwd=ROOT, env=venv_environment(python)
     ).returncode == 0
 
 
@@ -57,7 +69,7 @@ def main() -> int:
             print("ERROR: No VideoLingo Python 3.12 environment found. Run uv run start.py to install it.")
             return 1
         _, python = selected
-        return subprocess.run([str(python), "installer.py", "--check"], cwd=ROOT).returncode
+        return subprocess.run([str(python), "installer.py", "--check"], cwd=ROOT, env=venv_environment(python)).returncode
 
     if selected is None or not is_healthy(selected[1]):
         target = selected[0] if selected else LOCAL_VENV
@@ -81,7 +93,7 @@ def main() -> int:
     command = ["api.py"] if args.api else ["-m", "streamlit", "run", "st.py"]
     if args.api and args.port is not None:
         command += ["--port", str(args.port)]
-    return subprocess.run([str(python), *command], cwd=ROOT).returncode
+    return subprocess.run([str(python), *command], cwd=ROOT, env=venv_environment(python)).returncode
 
 
 if __name__ == "__main__":

@@ -1,13 +1,16 @@
 import os
 import glob
+import time
 from core._1_ytdlp import find_media_file
 import shutil
 
 def cleanup(history_dir="history"):
-    # Get input media file name
-    media_file, _ = find_media_file()
-    video_name = os.path.splitext(os.path.basename(media_file))[0]
-    video_name = sanitize_filename(video_name)
+    # Get input media file name; leftovers without one (logs, caches) get a dated folder
+    try:
+        media_file, _ = find_media_file()
+        video_name = sanitize_filename(os.path.splitext(os.path.basename(media_file))[0])
+    except ValueError:
+        video_name = time.strftime("no-input-%Y%m%d-%H%M%S")
     
     # Create required folders
     os.makedirs(history_dir, exist_ok=True)
@@ -32,12 +35,11 @@ def cleanup(history_dir="history"):
         move_file(file, gpt_log_dir)
 
     # Delete empty output directories
-    try:
-        os.rmdir("output/log")
-        os.rmdir("output/gpt_log")
-        os.rmdir("output")
-    except OSError:
-        pass  # Ignore errors when deleting directories
+    for folder in ("output/log", "output/gpt_log", "output"):
+        try:
+            os.rmdir(folder)
+        except OSError:
+            pass  # missing, or not empty
 
 def move_file(src, dst):
     try:

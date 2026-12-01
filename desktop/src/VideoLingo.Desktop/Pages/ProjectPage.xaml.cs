@@ -165,7 +165,18 @@ public sealed partial class ProjectPage : Page
         SetPreview(null); // the player must let go of the old file before output/ is cleared
         try
         {
-            await Work.PrepareInputAsync(new InputRequest(source, subtitles, existing));
+            try
+            {
+                await Work.PrepareInputAsync(new InputRequest(source, subtitles, existing));
+            }
+            catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.Conflict && existing == "reject" && !Work.Active)
+            {
+                // output/ holds files the app does not list (logs, caches): let the user choose too
+                existing = await AskExistingAsync();
+                if (existing is null)
+                    return;
+                await Work.PrepareInputAsync(new InputRequest(source, subtitles, existing));
+            }
             App.Window?.Navigate("Process");
         }
         catch (Exception ex)
@@ -179,6 +190,11 @@ public sealed partial class ProjectPage : Page
     {
         if (Work.Input?.Kind is null && Work.Files.Count == 0)
             return "reject";
+        return await AskExistingAsync();
+    }
+
+    private async Task<string?> AskExistingAsync()
+    {
         var answer = await Shell.ShowDialogAsync(XamlRoot, Loc.Get("ProjectExistingTitle"), Loc.Get("ProjectExistingMessage"),
             Loc.Get("Cancel"), Loc.Get("ProjectArchive"), Loc.Get("ProjectReplace"));
         return answer switch

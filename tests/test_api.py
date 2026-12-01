@@ -68,6 +68,16 @@ def test_archive_moves_markers_and_allows_next_input(client):
     input_file(client, "next.mp4")
 
 
+def test_archive_keeps_leftovers_without_an_input(client):
+    # The LLM check writes output/gpt_log/ before any input exists
+    Path("output/gpt_log").mkdir(parents=True)
+    Path("output/gpt_log/None.json").write_text("[]")
+    assert client.post("/input", json={"source": "x.mp4"}).status_code in (409, 422)
+    input_file(client, existing="archive")
+    assert [p.name for p in Path("history").glob("no-input-*/gpt_log/None.json")] == ["None.json"]
+    assert Path("output/sample.mp4").exists()
+
+
 def test_url_uses_existing_downloader(client, monkeypatch):
     from core import _1_ytdlp
     calls = []
