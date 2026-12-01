@@ -4,7 +4,15 @@ Status: design sketch. Implemented so far: `GET`/`PATCH /settings` with `update_
 `load_config` and `ConfigConflict` in `config_utils.py` (tests in `tests/test_api_settings.py`).
 Differences from the sketch below: the request needs `version`; types are checked but enum
 values are not yet (that waits for `/settings/options`); `update_key` keeps its own write path
-for now. Goal: a native front end (WinUI 3 / WPF) that
+for now.
+
+Also implemented (see `docs/api.md`, tests in `tests/test_api_events.py`): `/events`, `/pause`,
+`TaskRunner.report` / `report_progress` (called per ASR segment in `core/_2_asr.py`, covering
+every runtime, and per translation chunk), the log tee, `/health`, `/shutdown`, `--port`, the
+Host check and `VIDEOLINGO_API_TOKEN`. Differences: a new connection always starts with a
+`snapshot`; there is no `files` event (refresh `/status` on `step`/`state` events).
+
+Goal: a native front end (WinUI 3 / WPF) that
 talks only to `uv run start.py --api` and never reads or writes `config.yaml` or `output/` itself.
 
 Two gaps in today's API (`api.py`, see `docs/api.md`):

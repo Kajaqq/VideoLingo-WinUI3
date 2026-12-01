@@ -1,13 +1,18 @@
 """Local, single-user API. Start from the repository root with uv run start.py --api."""
 from pathlib import Path
+import asyncio
+import hmac
+import json
+import os
+import re
 import shutil
 import sys
 from threading import Lock
 from typing import Literal
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -29,6 +34,28 @@ app =FastAPI(title="VideoLingo", description="One operation at a time, using con
 runner = TaskRunner()
 operation_lock = Lock()
 OUTPUT = Path("output")
+ROOT = Path(__file__).resolve().parent
+API_LEVEL = 2  # raised when a client needs to know about new endpoints
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+server = None  # the uvicorn server when started from __main__, for /shutdown
+
+
+# ------------
+# host check and optional token
+# ------------
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    """Refuse other Host headers (DNS rebinding) and, with VIDEOLINGO_API_TOKEN set, requests without it."""
+    host = request.headers.get("host", "")
+    host = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+    if host not in ALLOWED_HOSTS:
+        return JSONResponse({"detail": "Only local requests are accepted"}, status_code=400)
+    token = os.environ.get("VIDEOLINGO_API_TOKEN")
+    given = request.headers.get("authorization", "").encode("utf-8", "replace")
+    if token and not hmac.compare_digest(given, f"Bearer {token}".encode("utf-8")):
+        return JSONResponse({"detail": "Missing or wrong token"}, status_code=401)
+    return await call_next(request)
 
 
 class InputRequest(BaseModel):
@@ -159,18 +186,32 @@ def run(request: RunRequest):
 @app.get("/status")
 def status():
     """In-memory execution state; output files survive server restarts."""
+    seq = runner.seq  # read first: events after it are not reflected below
     files = sorted(p.name for p in OUTPUT.glob("*") if p.is_file() and not p.name.startswith('.'))
     return {
+        "seq": seq,
+        "run_id": runner.run_id or None,
         "state": runner.state,
         "active": runner.is_active,
         "step": runner.current_label or None,
         "step_index": runner.current_step,
         "total_steps": runner.total_steps,
         "progress": runner.progress,
+        "detail": runner.detail or None,
         "error": runner.error_msg or None,
         "pause_message": runner.pause_message or None,
         "files": files,
     }
+
+
+@app.post("/pause")
+def pause():
+    """Pause a running task at its next check point (between steps, or inside long loops)."""
+    with operation_lock:
+        if runner.state != "running":
+            raise HTTPException(409, "No task is running.")
+        runner.pause()
+        return {"state": runner.state}
 
 
 @app.post("/resume")
@@ -281,6 +322,138 @@ def archive():
         return {"accepted": True}
 
 
-if __name__ == "__main__":
+# ------------
+# live events (Server-Sent Events)
+# ------------
+
+def sse(seq, kind, data):
+    return f"id: {seq}\nevent: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@app.get("/events")
+async def events(request: Request, after: int | None = None, follow: bool = True):
+    """Live state, step, progress and log events. Without `after` or Last-Event-ID the stream starts
+    with a `snapshot` (the /status payload); a reconnect replays what was missed, or sends a
+    snapshot when it is no longer kept. `follow=false` ends the stream after the replay."""
+    header = request.headers.get("last-event-id", "")
+    if after is None and header.isdigit():
+        after = int(header)
+
+    async def stream():
+        last = after
+        quiet = 0.0
+        if last is None:
+            snapshot = status()
+            last = snapshot["seq"]
+            yield sse(last, "snapshot", snapshot)
+        while True:
+            batch, complete = runner.events_after(last)
+            if not complete:
+                snapshot = status()
+                last = snapshot["seq"]
+                yield sse(last, "snapshot", snapshot)
+                batch = runner.events_after(last)[0]
+            for seq, kind, data in batch:
+                yield sse(seq, kind, data)
+                last = seq
+            if not follow or await request.is_disconnected():
+                return
+            quiet = 0.0 if batch else quiet + 0.2
+            if quiet >= 15:
+                yield ": ping\n\n"
+                quiet = 0.0
+            await asyncio.sleep(0.2)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ------------
+# lifecycle
+# ------------
+
+def app_version():
+    match = re.search(r"VERSION\s*=\s*['\"]([^'\"]+)", (ROOT / "setup.py").read_text(encoding="utf-8"))
+    return match.group(1) if match else None
+
+
+@app.get("/health")
+def health():
+    """For launchers: the server is up; `api` is raised when endpoints are added, `root` is the repository."""
+    return {"ok": True, "version": app_version(), "api": API_LEVEL, "root": str(ROOT)}
+
+
+@app.post("/shutdown")
+def shutdown():
+    """Stop the server when no operation is active."""
+    with operation_lock:
+        require_idle()
+        if server is None:
+            raise HTTPException(503, "The server was not started by api.py and can not stop itself.")
+        server.should_exit = True
+        return {"stopping": True}
+
+
+class LogTee:
+    """Passes console output through and sends each line as a `log` event while a task is active."""
+    ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+    def __init__(self, stream, sink):
+        self._stream, self._sink = stream, sink
+        self._buffer = ""
+        self._lock = Lock()
+
+    def write(self, text):
+        written = self._stream.write(text)
+        with self._lock:
+            self._buffer += text
+            *lines, self._buffer = re.split(r"\r\n|\r|\n", self._buffer)
+        for line in lines:
+            line = self.ANSI.sub("", line).rstrip()
+            if line.strip():
+                self._sink(line[:2000])
+        return written
+
+    def flush(self):
+        self._stream.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+def log_line(text):
+    if runner.is_active:
+        runner.emit_log(text)
+
+
+def main():
+    import argparse
+    import socket
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+
+    parser = argparse.ArgumentParser(description="VideoLingo local API")
+    parser.add_argument("--port", type=int, default=8000, help="0 picks a free port")
+    args = parser.parse_args()
+    port = args.port
+    if port == 0:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+
+    sys.stdout = LogTee(sys.stdout, log_line)
+    sys.stderr = LogTee(sys.stderr, log_line)
+
+    class ReadyServer(uvicorn.Server):
+        async def startup(self, sockets=None):
+            await super().startup(sockets)
+            if not self.should_exit:
+                # Launchers wait for this line
+                print(f"VIDEOLINGO_API_READY port={port}", flush=True)
+
+    global server
+    server = ReadyServer(uvicorn.Config(app, host="127.0.0.1", port=port))
+    server.run()
+
+
+if __name__ == "__main__":
+    main()

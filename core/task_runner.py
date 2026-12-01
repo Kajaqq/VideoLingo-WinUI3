@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import threading
+import time
 import traceback
+import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar
 
@@ -25,12 +28,20 @@ class TaskRunner:
     current_label: str = ""
     error_msg: str = ""
     pause_message: str = ""  # why the task paused itself, empty when the user paused it
+    run_id: str = ""  # new for every start(), so clients can tell runs apart
+    sub_done: int = 0  # progress inside the current step, from report()
+    sub_total: int = 0
+    detail: str = ""
+    seq: int = 0  # id of the last event
 
     # Internal
     _pause_event: threading.Event = field(default_factory=threading.Event)
     _stop_event: threading.Event = field(default_factory=threading.Event)
     _thread: threading.Thread | None = None
     _steps: list = field(default_factory=list)
+    _events: deque = field(default_factory=lambda: deque(maxlen=2000))
+    _events_lock: threading.Lock = field(default_factory=threading.Lock)
+    _last_report: float = 0.0
 
     # Class-level pointer to the currently executing runner so that long-running
     # core functions can call ``TaskRunner.check_cancel()`` without needing a
@@ -41,7 +52,7 @@ class TaskRunner:
     def __post_init__(self):
         self._pause_event.set()  # not paused initially
 
-    # ------ Cancellation helpers (called from core code) ------
+    # ------ Cancellation and progress helpers (called from core code) ------
 
     @classmethod
     def check_cancel(cls) -> None:
@@ -57,6 +68,42 @@ class TaskRunner:
         runner._pause_event.wait()
         if runner._stop_event.is_set():
             raise StopTask()
+
+    @classmethod
+    def report(cls, done, total, detail=""):
+        """Progress inside the current step from long loops; a no-op without an active runner."""
+        runner = cls._current
+        if runner is None:
+            return
+        runner.sub_done, runner.sub_total, runner.detail = done, total, detail
+        now = time.monotonic()
+        # At most ten events a second, but always the first and the last one
+        if done <= 0 or done >= total or now - runner._last_report >= 0.1:
+            runner._last_report = now
+            runner._emit("progress", done=done, total=total, detail=detail, overall=runner.progress)
+
+    # ------ Events (read by the local API) ------
+
+    def _emit(self, kind, **data):
+        with self._events_lock:
+            self.seq += 1
+            self._events.append((self.seq, kind, {"run_id": self.run_id, **data}))
+
+    def _emit_state(self):
+        self._emit("state", state=self.state, pause_message=self.pause_message or None,
+                   error=self.error_msg or None)
+
+    def emit_log(self, text):
+        self._emit("log", text=text)
+
+    def events_after(self, seq):
+        """(events after seq, complete); complete is False when some of them are no longer kept."""
+        with self._events_lock:
+            if seq > self.seq:
+                return [], False
+            events = [event for event in self._events if event[0] > seq]
+            oldest = self._events[0][0] if self._events else self.seq + 1
+            return events, seq >= oldest - 1
 
     # ------ Control API ------
 
@@ -75,7 +122,11 @@ class TaskRunner:
         self.current_label = ""
         self.error_msg = ""
         self.pause_message = ""
+        self.sub_done = self.sub_total = 0
+        self.detail = ""
+        self.run_id = uuid.uuid4().hex
         self.state = "running"
+        self._emit_state()
 
         self._pause_event.set()
         self._stop_event.clear()
@@ -88,12 +139,14 @@ class TaskRunner:
             self._pause_event.clear()
             self.pause_message = message
             self.state = "paused"
+            self._emit_state()
 
     def resume(self):
         if self.state == "paused":
             self.pause_message = ""
             self._pause_event.set()
             self.state = "running"
+            self._emit_state()
 
     def stop(self):
         """Request stop. The task will halt before the next step."""
@@ -102,6 +155,7 @@ class TaskRunner:
             self.pause_message = ""
             self._stop_event.set()
             self._pause_event.set()  # unblock if paused so thread can exit
+            self._emit_state()
 
     def reset(self):
         """Reset to idle state (only when not running)."""
@@ -112,7 +166,10 @@ class TaskRunner:
             self.current_label = ""
             self.error_msg = ""
             self.pause_message = ""
+            self.sub_done = self.sub_total = 0
+            self.detail = ""
             self._steps = []
+            self._emit_state()
 
     @property
     def is_active(self) -> bool:
@@ -124,10 +181,13 @@ class TaskRunner:
 
     @property
     def progress(self) -> float:
-        """0.0 to 1.0"""
+        """0.0 to 1.0, including the progress inside the current step"""
         if self.total_steps == 0:
             return 0.0
-        return 1.0 if self.state == "completed" else max(self.current_step, 0) / self.total_steps
+        if self.state == "completed":
+            return 1.0
+        sub = min(self.sub_done / self.sub_total, 1.0) if self.sub_total > 0 else 0.0
+        return (max(self.current_step, 0) + sub) / self.total_steps
 
     # ------ Internal ------
 
@@ -151,6 +211,9 @@ class TaskRunner:
 
                 self.current_step = i
                 self.current_label = label
+                self.sub_done = self.sub_total = 0
+                self.detail = ""
+                self._emit("step", index=i, total=self.total_steps, label=label, overall=self.progress)
                 func()
                 self.check_cancel()
 
@@ -164,3 +227,4 @@ class TaskRunner:
         finally:
             if type(self)._current is self:
                 type(self)._current = None
+            self._emit_state()

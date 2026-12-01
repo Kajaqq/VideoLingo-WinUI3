@@ -44,7 +44,10 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--api", action="store_true", help="start the local HTTP API instead of the web UI")
     mode.add_argument("--check", action="store_true", help="check the environment without installing or launching")
+    parser.add_argument("--port", type=int, help="port of the local HTTP API (with --api; 0 picks a free one)")
     args = parser.parse_args()
+    if args.port is not None and not args.api:
+        parser.error("--port needs --api")
 
     candidates = [(venv, venv / PYTHON_RELATIVE) for venv in (SHARED_VENV, LOCAL_VENV)]
     selected = next(((venv, exe) for venv, exe in candidates if is_python_312(exe)), None)
@@ -76,6 +79,8 @@ def main() -> int:
         return 1
 
     command = ["api.py"] if args.api else ["-m", "streamlit", "run", "st.py"]
+    if args.api and args.port is not None:
+        command += ["--port", str(args.port)]
     return subprocess.run([str(python), *command], cwd=ROOT).returncode
 
 

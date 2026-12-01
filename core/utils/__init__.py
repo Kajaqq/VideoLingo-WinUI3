@@ -28,6 +28,12 @@ def check_cancel():
     TaskRunner.check_cancel()
 
 
+def report_progress(done, total, detail=""):
+    """Progress inside the current pipeline step (e.g. chunk 3 of 40); a no-op outside a runner."""
+    from core.task_runner import TaskRunner
+    TaskRunner.report(done, total, detail)
+
+
 __all__ = [
     "ask_gpt",
     "except_handler",
@@ -40,4 +46,5 @@ __all__ = [
     "join_words",
     "get_source_language",
     "check_cancel",
+    "report_progress",
 ]

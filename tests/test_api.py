@@ -24,7 +24,7 @@ def client(tmp_path, monkeypatch):
         "whisper": {"language": "auto", "detected_language": "en"},
     }), encoding="utf-8")
     monkeypatch.setattr(api, "runner", TaskRunner())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1:8000") as client:
         yield client
     api.runner.stop()
     if api.runner._thread:

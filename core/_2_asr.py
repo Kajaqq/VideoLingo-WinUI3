@@ -93,8 +93,9 @@ def transcribe():
     else:
         raise ValueError(f"Unsupported ASR runtime: {runtime}")
 
-    for start, end in segments:
+    for index, (start, end) in enumerate(segments):
         check_cancel()
+        report_progress(index, len(segments), f"Transcribed {index}/{len(segments)} audio segments")
         part = f"{start}_{end}"
         cached = cache.read_result(key, part) if key else None
         if cached:
@@ -109,7 +110,8 @@ def transcribe():
         if language:
             update_key("whisper.detected_language", language)
         all_results.append(result)
-    
+    report_progress(len(segments), len(segments), f"Transcribed {len(segments)}/{len(segments)} audio segments")
+
     # 5. Combine results
     combined_result = {'segments': []}
     for result in all_results:

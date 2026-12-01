@@ -68,11 +68,13 @@ def translate_all():
                 future = executor.submit(translate_chunk, chunk, chunks, theme_prompt, i)
                 futures.append(future)
             results = []
+            report_progress(0, len(chunks), f"Translated 0/{len(chunks)} chunks")
             try:
                 for future in concurrent.futures.as_completed(futures):
                     check_cancel()
                     results.append(future.result())
                     progress.update(task, advance=1)
+                    report_progress(len(results), len(chunks), f"Translated {len(results)}/{len(chunks)} chunks")
             except BaseException:
                 for f in futures:
                     f.cancel()

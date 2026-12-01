@@ -14,8 +14,19 @@ uv run start.py --api
 ```
 
 The server listens on `127.0.0.1:8000`. Interactive documentation: http://127.0.0.1:8000/docs;
-OpenAPI schema: http://127.0.0.1:8000/openapi.json. This is a trusted local API with no
-authentication; keep it on localhost. Run one server process, without multiple workers.
+OpenAPI schema: http://127.0.0.1:8000/openapi.json. This is a trusted local API; keep it on
+localhost. Run one server process, without multiple workers.
+
+- `--port N` picks another port (`uv run start.py --api --port 0` picks a free one). Once the
+  server listens it prints `VIDEOLINGO_API_READY port=N`, which launchers wait for.
+- Only requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` are accepted (`400`
+  otherwise), which stops web pages from reaching the API through DNS rebinding.
+- With the environment variable `VIDEOLINGO_API_TOKEN` set, every request needs
+  `Authorization: Bearer <token>` (`401` otherwise). A desktop app that starts the server
+  sets a random token.
+- `GET /health` returns `{"ok": true, "version", "api", "root"}`: `api` is raised when
+  endpoints are added, `root` is the repository folder. `POST /shutdown` stops the server when
+  no operation is active (`409` otherwise).
 
 ## Process a video
 
@@ -59,6 +70,34 @@ the rows as they are, then continue with `POST /resume`.
 GET /files/trans.srt
 POST /archive
 ```
+
+## Live events
+
+`GET /events` is a Server-Sent Events stream, an alternative to polling `/status`:
+
+```
+id: 12
+event: progress
+data: {"run_id": "…", "done": 17, "total": 64, "detail": "Translated 17/64 chunks", "overall": 0.61}
+```
+
+| Event | Data |
+|---|---|
+| `snapshot` | The `/status` payload; the first event of a new connection, and sent when events were missed |
+| `state` | `state`, `pause_message`, `error` |
+| `step` | `index`, `total`, `label`, `overall` |
+| `progress` | `done`, `total`, `detail`, `overall`: progress inside the step (ASR segments, translation chunks), at most ~10 a second |
+| `log` | `text`: one console line, while an operation is active (only when started through `api.py`) |
+
+Every event has `run_id`, new for each operation. On reconnect send the last `id` as
+`Last-Event-ID` (or `?after=<id>`): missed events are replayed while they are still kept (the
+last 2000), otherwise a `snapshot` comes first. `?follow=false` ends the stream after the
+replay. A `: ping` comment is sent every 15 s when nothing happens. `/status` also has `seq`
+(the last event id it reflects), `run_id` and `detail`; `progress` includes the progress
+inside the current step.
+
+`POST /pause` pauses a running task at its next check point (`409` when nothing runs);
+`POST /resume` continues it.
 
 ## Settings
 
