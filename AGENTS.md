@@ -2,6 +2,8 @@
 
 VideoLingo: video → ASR → LLM translation → bilingual subtitles → TTS dubbing. Python **3.12 only**, FFmpeg, `uv`.
 
+There are three front ends on one Python core: the Streamlit page (`st.py`), the local API (`api.py`), and a native Windows app in `desktop/` (WinUI 3, C#, .NET 10) that is a pure client of that API. The desktop app covers the subtitle workflow only (no dubbing); see `desktop/README.md`.
+
 For how the system works (stages, backends, data contracts, API endpoints), read `Architecture.md` before changing pipeline, ASR, TTS or typesetting code. Topic-specific design notes live in `docs/*.md` (audio timeline, loudness, FFmpeg runtime, API, downloads). This file only lists commands and the rules that are easy to break.
 
 ## Commands
@@ -14,13 +16,21 @@ python -m pytest -q                                # offline test suite (needs a
 python -m pytest -q tests/test_api.py -k status    # single file / single test
 ```
 
+Desktop app (Windows, .NET 10 SDK; no Python needed for its tests):
+
+```powershell
+dotnet build desktop/VideoLingo.Desktop.sln -p:Platform=x64
+dotnet test desktop/tests/VideoLingo.Client.Tests
+dotnet publish desktop/src/VideoLingo.Desktop -p:PublishProfile=win-x64   # self-contained, desktop/publish/win-x64/
+```
+
 - No linter or formatter is configured.
 - `tests/test_pipeline_integration.py` is a real end-to-end run that spends API credits. It is skipped unless `VIDEOLINGO_TEST_AUDIO` and `VIDEOLINGO_TEST_API_KEY` are set. Don't run it unless asked.
 - Tests must stay offline (mock network/LLM/TTS, write media into pytest temp dirs) and pass on Windows too.
 
 ## Rules that are easy to break
 
-- **UI and API share one core.** `st.py` and `api.py` both run `core/pipeline.py` through `core/task_runner.py`. A pipeline change must work for both.
+- **UI and API share one core.** `st.py` and `api.py` both run `core/pipeline.py` through `core/task_runner.py`. A pipeline change must work for both, and the desktop app sees it only through the API.
 - **Step functions are referenced by string.** `SUBTITLE_STEPS` / `TRANSCRIBE_STEPS` / `DUBBING_STEPS` in `core/pipeline.py` name functions as `"module.function"`. Renaming or moving a stage function means updating those strings.
 - **Stale outputs skip stages.** `@check_file_exists` skips a stage when its output file exists. When testing a changed stage, delete its output under `output/` first.
 - **Use the path constants.** All `output/` paths come from `core/utils/models.py`; don't hard-code them.
@@ -33,11 +43,26 @@ python -m pytest -q tests/test_api.py -k status    # single file / single test
 - **Joining words** uses `join_words()` / `get_joiner()` from `config_utils.py`, because zh, yue, ja, th, lo, km, my and bo have no spaces.
 - **Never commit real API keys in `config.yaml`.**
 
+## Local API and the desktop app
+
+The API contract is in `docs/api.md` (design notes: `docs/native-ui-api.md`). The desktop app talks only to it, so the API is the boundary between the two halves.
+
+- **Response shapes are a contract.** The C# records in `desktop/src/VideoLingo.Client/ApiModels.cs` map the snake_case JSON of `api.py`. Renaming or removing a field in `/status`, `/settings`, `/input`, `/review/*`, `/health` or an `/events` payload breaks the app; update the records and `desktop/tests/VideoLingo.Client.Tests` with it.
+- **API level.** When the app needs a new endpoint or field, raise `API_LEVEL` in `api.py` and `RequiredApiLevel` in `desktop/src/VideoLingo.Desktop/Services/BackendHost.cs` together. The app refuses an older backend.
+- **Launch protocol.** `BackendHost` runs `uv run start.py --api --port 0` (or `api.py --port 0` with `VIDEOLINGO_PYTHON`) and waits for the stdout line `VIDEOLINGO_API_READY port=N`. Keep that line, the `--port` option of `start.py` and `api.py`, and `POST /shutdown` working.
+- **Requests are local only.** A middleware in `api.py` rejects other `Host` headers and, when `VIDEOLINGO_API_TOKEN` is set, requests without `Authorization: Bearer <token>`. API tests must create `TestClient(api.app, base_url="http://127.0.0.1:8000")`, as the existing ones do.
+- **Live events.** `TaskRunner` emits `state`, `step`, `progress`, `cost` and `log` events that `GET /events` streams as SSE. Call `report_progress(done, total, detail)` (`core/utils`) in long loops so the app shows progress inside a step. Long-lived streams must end when the server shuts down, or `/shutdown` hangs.
+- **Settings over the API.** `PATCH /settings` writes through `update_keys()` with the `version` from `GET /settings`, all or nothing. Secret values (keys named `key`, `*_key`, `*token`, `*_api`) come back as `null`, so a client must never send `null` back for them. A setting that older `config.yaml` files lack must be listed in `addable_keys()` in `api.py`; a setting with fixed choices goes in `enum_settings()` in `core/settings_options.py`, which the Streamlit sidebar shares.
+- **Pause messages identify the review checkpoints.** The desktop Review page recognises them by the file names `terminology.json` and `translation_results.xlsx` in `REVIEW_*` / `INVALID_*` in `core/pipeline.py`. Keep those names in the messages.
+- **The app never writes `config.yaml` or `output/` itself.** It only reads finished files in `output/` (under `/health.root`) to play and save subtitles. Everything else goes through the API.
+
 ## UI translations
 
 UI strings are keys passed to `translate()` (`translations/translations.py`), including pipeline step labels and pause messages. Every key must exist in all 7 files in `translations/*.json` (`en`, `zh-CN`, `zh-HK`, `ja`, `es`, `ru`, `fr`). Brand and provider names are not translated. `tests/test_ui_translations.py` enforces this.
 
-## Code style (from `.cursorrules`)
+The desktop app does not use `translations/*.json`. Its strings live in `desktop/src/VideoLingo.Desktop/Strings/en-US/Resources.resw`, referenced with `x:Uid` in XAML or `Loc.Get` / `Loc.Format` in C#; don't hard-code UI text. Step labels and pause messages reach it from the API in English.
+
+## Code style (from `.cursorrules`, Python)
 
 - Mark large sections with banner comments:
   ```python
@@ -47,3 +72,5 @@ UI strings are keys passed to `translate()` (`translations/translations.py`), in
   ```
 - Avoid heavy inline comments inside functions. No type annotations on function parameters.
 - Comments and `print` output in English.
+
+Desktop C#: nullable reference types are on; build warnings should stay at zero. Page and service code changes UI-bound state only on the UI thread (`TaskState` and `BackendHost` post through the dispatcher), and pages unsubscribe in `OnNavigatedFrom` because they are cached. The media player must release files in `output/` before anything archives or replaces them.
