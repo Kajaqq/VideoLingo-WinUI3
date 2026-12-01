@@ -1,4 +1,5 @@
 """Downstream language handling: joiners, code-switched joining and spaCy fallbacks (offline)."""
+import re
 import shutil
 from pathlib import Path
 from unittest.mock import patch
@@ -125,10 +126,11 @@ def test_configured_pipeline_download_failure_still_fails():
 def project(tmp_path, monkeypatch):
     """A working directory with config.yaml (auto -> detected language) and cleaned_chunks.xlsx."""
     def make(language, words):
-        text = (ROOT / "config.yaml").read_text(encoding="utf-8")
-        text = text.replace("  language: 'en'\n  detected_language: 'en'",
-                            f"  language: 'auto'\n  detected_language: '{language}'", 1)
-        assert f"detected_language: '{language}'" in text
+        text = (ROOT / "config.yaml.example").read_text(encoding="utf-8")
+        text, count = re.subn(r"^  language: .*\n  detected_language: .*$",
+                              f"  language: 'auto'\n  detected_language: '{language}'",
+                              text, count=1, flags=re.M)
+        assert count == 1
         (tmp_path / "config.yaml").write_text(text, encoding="utf-8")
         (tmp_path / "output/log").mkdir(parents=True)
         pd.DataFrame({"text": words}).to_excel(tmp_path / "output/log/cleaned_chunks.xlsx", index=False)
