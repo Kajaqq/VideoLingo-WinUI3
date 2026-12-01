@@ -39,7 +39,7 @@ public sealed partial class ProjectPage : Page
     {
         Work.PropertyChanged -= Task_PropertyChanged;
         Services.Backend.PropertyChanged -= Task_PropertyChanged;
-        Preview.MediaPlayer?.Pause();
+        SetPreview(null); // other pages may archive or replace output/, which needs the file closed
     }
 
     private void Task_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -85,7 +85,9 @@ public sealed partial class ProjectPage : Page
         if (path == _previewPath)
             return;
         _previewPath = path;
+        var old = Preview.Source as MediaSource;
         Preview.Source = path is not null && File.Exists(path) ? MediaSource.CreateFromUri(new Uri(path)) : null;
+        old?.Dispose(); // the file stays open until its source is disposed
     }
 
     // ------------

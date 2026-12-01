@@ -256,4 +256,25 @@
   <data name="LogCopy.Content" xml:space="preserve"><value>Copy</value></data>
   <data name="LogClear.Content" xml:space="preserve"><value>Clear</value></data>
   <data name="LogOpenRepo.Content" xml:space="preserve"><value>Open VideoLingo folder</value></data>
+  <!-- Results page -->
+  <data name="ResultsTitle.Text" xml:space="preserve"><value>Results</value></data>
+  <data name="ResultsOpenVideo.Content" xml:space="preserve"><value>Open subtitle video</value></data>
+  <data name="ResultsOpenFolder.Content" xml:space="preserve"><value>Open output folder</value></data>
+  <data name="ResultsArchive.Content" xml:space="preserve"><value>Archive</value></data>
+  <data name="ResultsEmpty.Title" xml:space="preserve"><value>No subtitles yet.</value></data>
+  <data name="ResultsEmpty.Message" xml:space="preserve"><value>Generate subtitles on the Process page; they appear here when done.</value></data>
+  <data name="ResultsGoToProcess.Content" xml:space="preserve"><value>Open Process</value></data>
+  <data name="ResultsTrack.Header" xml:space="preserve"><value>Subtitles</value></data>
+  <data name="ResultsSaveAs.Content" xml:space="preserve"><value>Save subtitles as…</value></data>
+  <data name="ResultsFollow.Content" xml:space="preserve"><value>Follow playback</value></data>
+  <data name="ResultsCueCount" xml:space="preserve"><value>{0} subtitles</value></data>
+  <data name="ResultsSrtFiles" xml:space="preserve"><value>SubRip subtitles</value></data>
+  <data name="ResultsReadFailed" xml:space="preserve"><value>The subtitle file could not be read.</value></data>
+  <data name="ResultsSaveFailed" xml:space="preserve"><value>The subtitles could not be saved.</value></data>
+  <data name="ResultsArchiveTitle" xml:space="preserve"><value>Archive the results?</value></data>
+  <data name="ResultsArchiveMessage" xml:space="preserve"><value>The input and its results are moved to the history folder, and the output folder is emptied for the next project.</value></data>
+  <data name="Track_src_trans" xml:space="preserve"><value>Bilingual (source on top)</value></data>
+  <data name="Track_trans_src" xml:space="preserve"><value>Bilingual (translation on top)</value></data>
+  <data name="Track_trans" xml:space="preserve"><value>Translation</value></data>
+  <data name="Track_src" xml:space="preserve"><value>Source</value></data>
 </root>
