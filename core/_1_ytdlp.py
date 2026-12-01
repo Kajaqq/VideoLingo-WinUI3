@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 from core.utils import *
 
 OUTPUT_DIR = "output"
@@ -19,7 +20,27 @@ def sanitize_filename(filename):
     # Use default name if filename is empty
     return filename if filename else 'video'
 
+# Upgrading yt-dlp takes seconds before every download; sites rarely break more than once a day
+YTDLP_UPDATE_INTERVAL = 24 * 3600
+YTDLP_UPDATE_STAMP = os.path.join(sys.prefix, ".videolingo_ytdlp_updated")
+
+def _ytdlp_recently_updated():
+    try:
+        return time.time() - os.path.getmtime(YTDLP_UPDATE_STAMP) < YTDLP_UPDATE_INTERVAL
+    except OSError:
+        return False
+
+def _mark_ytdlp_updated():
+    try:
+        with open(YTDLP_UPDATE_STAMP, "w", encoding="utf-8") as stamp:
+            stamp.write(str(time.time()))
+    except OSError:
+        pass
+
 def update_ytdlp():
+    if _ytdlp_recently_updated():
+        from yt_dlp import YoutubeDL
+        return YoutubeDL
     try:
         # Environments made by uv have no pip; use uv when it is available
         uv = os.environ.get("UV")
@@ -31,6 +52,7 @@ def update_ytdlp():
             subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp"])
         if 'yt_dlp' in sys.modules:
             del sys.modules['yt_dlp']
+        _mark_ytdlp_updated()
         rprint("[green]yt-dlp updated[/green]")
     except (subprocess.CalledProcessError, OSError) as e:
         rprint(f"[yellow]Warning: Failed to update yt-dlp: {e}[/yellow]")

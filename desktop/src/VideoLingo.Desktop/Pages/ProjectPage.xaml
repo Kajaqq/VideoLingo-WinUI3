@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
 
-    <ScrollViewer>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="{StaticResource PagePadding}" Spacing="{StaticResource SettingsCardSpacing}" MaxWidth="1100" HorizontalAlignment="Stretch">
             <TextBlock x:Uid="ProjectTitle" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,12" />
             <InfoBar x:Name="BusyBar" x:Uid="ProjectBusy" Severity="Informational" IsClosable="False" />

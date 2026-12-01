@@ -47,8 +47,10 @@
   <data name="BackendRepoMissing" xml:space="preserve"><value>VideoLingo folder not found.</value></data>
   <data name="BackendRepoMissingMessage" xml:space="preserve"><value>Choose the folder that contains start.py and api.py in the settings.</value></data>
   <data name="BackendNotInstalled" xml:space="preserve"><value>VideoLingo's Python environment is not installed.</value></data>
-  <data name="BackendNotInstalledMessage" xml:space="preserve"><value>Install it once in a terminal, then restart the backend. {0}</value></data>
-  <data name="BackendInstall" xml:space="preserve"><value>Install in a terminal</value></data>
+  <data name="BackendNotInstalledMessage" xml:space="preserve"><value>Install it from here; the output appears on the Log page and the backend starts when it is done.&#x0A;{0}</value></data>
+  <data name="BackendInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="BackendInstalling" xml:space="preserve"><value>Installing VideoLingo's Python environment…</value></data>
+  <data name="BackendInstallingMessage" xml:space="preserve"><value>The first install downloads several GB and can take a while. Its output is on the Log page; the backend starts when it is done.</value></data>
 
   <!-- Project page -->
   <data name="ProjectTitle.Text" xml:space="preserve"><value>Project</value></data>

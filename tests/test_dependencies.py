@@ -147,16 +147,11 @@ def test_sync_options_keep_the_installed_choices(tmp_path, installed, argv, expe
 
 def test_environment_dir_follows_uv_project_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(start, 'ROOT', tmp_path)
-    monkeypatch.setattr(start, 'LEGACY_SHARED_VENV', tmp_path / 'shared')
     monkeypatch.setenv('UV_PROJECT_ENVIRONMENT', 'env')
     assert start.environment_dir() == tmp_path / 'env'
+    monkeypatch.setenv('UV_PROJECT_ENVIRONMENT', str(tmp_path / 'abs'))
+    assert start.environment_dir() == tmp_path / 'abs'
     monkeypatch.delenv('UV_PROJECT_ENVIRONMENT')
-    assert start.environment_dir() == tmp_path / '.venv'
-    python = start.python_path(tmp_path / 'shared')
-    python.parent.mkdir(parents=True)
-    python.write_text('')
-    assert start.environment_dir() == tmp_path / 'shared'  # older releases' shared venv
-    (tmp_path / '.venv').mkdir()
     assert start.environment_dir() == tmp_path / '.venv'
 
 
@@ -224,6 +219,27 @@ def test_check_installs_nothing(start_env, capsys):
     assert all(call[1:3] != ['sync', '--inexact'] for call in calls)
 
 
+def test_install_creates_config_from_example(start_env, tmp_path, monkeypatch, capsys):
+    _, calls, _ = start_env
+    monkeypatch.setattr(start, 'ROOT', tmp_path)
+    (tmp_path / 'config.yaml.example').write_text('api:\n  key: ""\n', encoding='utf-8')
+    assert start.main(['--check']) == 1
+    assert 'config.yaml is missing' in capsys.readouterr().out
+    assert not (tmp_path / 'config.yaml').exists()
+    assert start.main(['--install']) == 0
+    assert (tmp_path / 'config.yaml').read_text(encoding='utf-8') == 'api:\n  key: ""\n'
+    (tmp_path / 'config.yaml').write_text('kept: 1\n', encoding='utf-8')
+    assert start.main(['--install']) == 0
+    assert (tmp_path / 'config.yaml').read_text(encoding='utf-8') == 'kept: 1\n'
+
+
+def test_missing_config_and_example_stops_before_sync(start_env, tmp_path, monkeypatch):
+    _, calls, _ = start_env
+    monkeypatch.setattr(start, 'ROOT', tmp_path)
+    assert start.main(['--install']) == 1
+    assert not calls
+
+
 def test_unsupported_platform_stops_before_sync(start_env, monkeypatch, capsys):
     _, calls, _ = start_env
     monkeypatch.setattr(start, 'unsupported_platform', lambda: 'Unsupported macOS CPU architecture')
@@ -240,6 +256,10 @@ def test_start_runs_videolingo_python_with_its_own_virtual_env(monkeypatch, tmp_
     uv = tmp_path / 'bin' / 'uv.exe'
     env = start.venv_environment(python, str(uv))
     assert env['VIRTUAL_ENV'] == str(tmp_path / '.venv')
+    # uv sync warns when VIRTUAL_ENV is not the project environment
+    sync_env = start.uv_environment(tmp_path / '.venv')
+    assert 'VIRTUAL_ENV' not in sync_env
+    assert sync_env['UV_PROJECT_ENVIRONMENT'] == str(tmp_path / '.venv')
     assert env['PATH'].split(start.os.pathsep)[:2] == [str(python.parent), str(uv.parent)]
 
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace VideoLingo.Client;
 
@@ -13,8 +14,31 @@ public static class ApiJson
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = ApiJsonContext.Default,
     };
 }
+
+// Source-generated (reflection-free) serialization of every API shape, so the app works with Native AOT
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(HealthInfo))]
+[JsonSerializable(typeof(StatusInfo))]
+[JsonSerializable(typeof(InputInfo))]
+[JsonSerializable(typeof(InputRequest))]
+[JsonSerializable(typeof(RunRequest))]
+[JsonSerializable(typeof(SettingsResponse))]
+[JsonSerializable(typeof(SettingsPatch))]
+[JsonSerializable(typeof(SettingOptions))]
+[JsonSerializable(typeof(CheckLlmResult))]
+[JsonSerializable(typeof(ModelList))]
+[JsonSerializable(typeof(Terminology))]
+[JsonSerializable(typeof(TranslationRows))]
+[JsonSerializable(typeof(VideoLingoApi.StepList))]
+[JsonSerializable(typeof(VideoLingoApi.RegionResult))]
+internal sealed partial class ApiJsonContext : JsonSerializerContext;
+
+public sealed record SettingsPatch(string Version, IReadOnlyDictionary<string, JsonNode?> Changes);
 
 public static class TaskStates
 {

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 
 namespace VideoLingo.Client;
 
@@ -63,7 +64,7 @@ public sealed class VideoLingoApi(HttpClient http)
     public Task<SettingsResponse> SettingsAsync(CancellationToken ct = default) => GetAsync<SettingsResponse>("settings", ct);
 
     public Task<SettingsResponse> PatchSettingsAsync(string version, IReadOnlyDictionary<string, JsonNode?> changes, CancellationToken ct = default) =>
-        SendAsync<SettingsResponse>(HttpMethod.Patch, "settings", new { version, changes }, ct);
+        SendAsync<SettingsResponse>(HttpMethod.Patch, "settings", new SettingsPatch(version, changes), ct);
 
     public Task<SettingOptions> OptionsAsync(CancellationToken ct = default) => GetAsync<SettingOptions>("settings/options", ct);
 
@@ -97,8 +98,10 @@ public sealed class VideoLingoApi(HttpClient http)
     // plumbing
     // ------------
 
-    private sealed record StepList(List<string> Steps);
-    private sealed record RegionResult(string? Region);
+    internal sealed record StepList(List<string> Steps);
+    internal sealed record RegionResult(string? Region);
+
+    private static JsonTypeInfo<T> TypeInfo<T>() => (JsonTypeInfo<T>)ApiJsonContext.Default.GetTypeInfo(typeof(T))!;
 
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
@@ -122,14 +125,14 @@ public sealed class VideoLingoApi(HttpClient http)
     {
         var request = new HttpRequestMessage(method, path);
         if (body is not null)
-            request.Content = JsonContent.Create(body, body.GetType(), options: ApiJson.Options);
+            request.Content = JsonContent.Create(body, ApiJsonContext.Default.GetTypeInfo(body.GetType())!);
         return request;
     }
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
     {
         await EnsureSuccessAsync(response, ct);
-        return await response.Content.ReadFromJsonAsync<T>(ApiJson.Options, ct)
+        return await response.Content.ReadFromJsonAsync(TypeInfo<T>(), ct)
                ?? throw new ApiException(response.StatusCode, "Empty answer");
     }
 

@@ -76,11 +76,56 @@ class RetiredRuntimeTests(unittest.TestCase):
             asr, "save_results"
         ) as save, patch.object(asr, "update_key"), patch.object(
             mai_asr, "transcribe_audio_mai", return_value=words
-        ) as transcribe, patch.object(mai_asr, "configured_credentials", return_value=("key", "eastus")):
+        ) as transcribe, patch.object(mai_asr, "configured_credentials", return_value=("key", "eastus")), patch.object(
+            mai_asr, "selected_provider", return_value="azure"
+        ):
             asr.transcribe.__wrapped__()
         transcribe.assert_called_once_with(asr._RAW_AUDIO_FILE, asr._RAW_AUDIO_FILE, 2, 3)
         table = save.call_args.args[0]
         self.assertEqual(table.loc[0, ["text", "start", "end"]].tolist(), ["Hello", 2.2, 2.6])
+
+    def test_cloud_segments_run_in_parallel_and_keep_their_order(self):
+        import threading
+        import time
+        from core.asr_backend import mai_asr
+
+        whisper = {"runtime": "mai", "language": "auto", "model": "large-v3", "cache": False}
+        config = {"whisper.runtime": "mai", "whisper": whisper, "demucs": False}
+        segments = [(0, 120), (120, 240), (240, 360)]
+        running, peak, lock = [0], [0], threading.Lock()
+
+        def transcribe(raw, source, start, end):
+            with lock:
+                running[0] += 1
+                peak[0] = max(peak[0], running[0])
+            time.sleep(0.05 * (3 - start // 120))  # the first segment finishes last
+            with lock:
+                running[0] -= 1
+            word = f"w{start}"
+            return {"language": "en", "segments": [{"text": word, "start": start + 1, "end": start + 2,
+                                                    "words": [{"word": word, "start": start + 1, "end": start + 2}]}]}
+
+        config["max_workers"] = 4
+        with patch.object(asr, "load_key", side_effect=config.__getitem__), patch.object(
+            asr, "find_media_file", return_value=("input.mkv", "video")
+        ), patch.object(
+            asr, "convert_video_to_audio"
+        ), patch.object(asr, "split_audio", return_value=segments), patch.object(
+            asr, "check_cancel"
+        ), patch.object(asr, "save_results") as save, patch.object(asr, "update_key"), patch.object(
+            asr, "extract_audio_stream", return_value="source_audio.mka"
+        ) as extract, patch.object(
+            mai_asr, "transcribe_audio_mai", side_effect=transcribe
+        ) as mai, patch.object(mai_asr, "selected_provider", return_value="openrouter"), patch.object(
+            mai_asr, "configured_credentials", return_value=("key", "")
+        ):
+            asr.transcribe.__wrapped__()
+        self.assertGreater(peak[0], 1)
+        # Without vocal separation, OpenRouter gets the copied audio of the input, not the transcoded MP3
+        extract.assert_called_once_with("input.mkv")
+        self.assertEqual({call.args[1] for call in mai.call_args_list}, {"source_audio.mka"})
+        table = save.call_args.args[0]
+        self.assertEqual(table["text"].tolist(), ["w0", "w120", "w240"])
 
     def test_missing_mai_key_fails_before_media_preparation(self):
         from core.utils import config_utils

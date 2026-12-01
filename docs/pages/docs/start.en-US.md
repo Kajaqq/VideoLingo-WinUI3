@@ -222,7 +222,7 @@ Azure MAI uses the fast transcription API; OpenRouter uses its [dedicated audio 
 
 | What | Location | Shared with other tools |
 |:-----|:---------|:------------------------|
-| Python environment | `.venv` in the project folder, or the folder in `UV_PROJECT_ENVIRONMENT`. A `~/.venvs/videolingo` made by older releases is still used when there is no `.venv` | No. WhisperX, if used, is installed into this environment (`--whisperx`) |
+| Python environment | `.venv` in the project folder, or the folder in `UV_PROJECT_ENVIRONMENT` | No. WhisperX, if used, is installed into this environment (`--whisperx`) |
 | Recognition models (Qwen, WhisperX, aligners) | Hugging Face cache: `~/.cache/huggingface/hub`, or `$HF_HOME/hub` when `HF_HOME` is set | Yes. Every Hugging Face tool reads the same cache |
 | Pre-placed models | `model_dir` in `config.yaml` (default `_model_cache`), checked before the cache. Qwen uses `_model_cache/<last part of the repo id>` (for example `_model_cache/Qwen3-ASR-1.7B`). WhisperX uses `_model_cache/<model name>` (for example `_model_cache/large-v3`; with recognition language `zh`, `_model_cache/Belle-whisper-large-v3-zh-punct-fasterwhisper`) | Only by copying |
 | FFmpeg and ffprobe | Downloaded into the environment by `start.py`, or the folder in `VIDEOLINGO_FFMPEG_DIR` | Yes, with `VIDEOLINGO_FFMPEG_DIR` |

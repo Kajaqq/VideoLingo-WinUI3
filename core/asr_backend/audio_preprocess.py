@@ -1,4 +1,4 @@
-import os, subprocess
+import os, subprocess, tempfile
 import pandas as pd
 import math
 from typing import Dict, List, Tuple
@@ -11,8 +11,8 @@ from pydub.utils import mediainfo
 from rich import print as rprint
 
 
-def audio_slice_wav(path, start=None, end=None, sample_rate=16000):
-    """Decode only the requested interval to mono PCM WAV for cloud ASR."""
+def _interval_input(path, start=None, end=None):
+    """ffmpeg arguments that read only [start, end) of the input."""
     if any(value is not None and (not math.isfinite(value) or value < 0) for value in (start, end)):
         raise ValueError('Audio interval must contain finite non-negative times')
     cmd = ['ffmpeg', '-v', 'error']
@@ -24,8 +24,99 @@ def audio_slice_wav(path, start=None, end=None, sample_rate=16000):
         if duration <= 0:
             raise ValueError('Audio interval must have positive duration')
         cmd += ['-t', str(duration)]
+    return cmd
+
+def audio_slice_wav(path, start=None, end=None, sample_rate=16000):
+    """Decode only the requested interval to mono PCM WAV for cloud ASR."""
+    cmd = _interval_input(path, start, end)
     cmd += ['-ac', '1', '-ar', str(sample_rate), '-c:a', 'pcm_s16le', '-f', 'wav', 'pipe:1']
     return subprocess.run(cmd, check=True, capture_output=True).stdout
+
+def extract_audio_stream(media_file, target=_SOURCE_AUDIO_FILE):
+    """Copy the first audio stream of the input to an audio-only file, without re-encoding it.
+
+    Slices are cut from this file instead of the input: with a video stream present, ffmpeg
+    seeks to video keyframes, so a stream copy from the video would start seconds early.
+    """
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    temporary = target + ".part"
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', str(media_file), '-map', '0:a:0', '-vn', '-sn', '-dn',
+           '-c:a', 'copy', '-f', 'matroska', temporary]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+    return target
+
+_CODECS = {}
+
+def audio_codec(path):
+    """ffprobe's codec name of the first audio stream of `path` (e.g. aac, opus, mp3), or None."""
+    stat = os.stat(path)
+    key = (os.path.abspath(path), stat.st_mtime_ns, stat.st_size)
+    if key not in _CODECS:
+        result = subprocess.run(
+            ['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name',
+             '-of', 'default=noprint_wrappers=1:nokey=1', str(path)],
+            capture_output=True, text=True, check=True)
+        _CODECS[key] = result.stdout.strip().splitlines()[0].strip() if result.stdout.strip() else None
+    return _CODECS[key]
+
+def audio_slice_copy(path, muxer, start=None, end=None, codec='copy'):
+    """The interval of the first audio stream without re-encoding it, in the container `muxer`.
+
+    A stream copy can only cut between packets, so the slice starts up to one packet (about
+    20-26 ms for Opus and MP3) before `start`. `codec` can name a lossless encoder instead:
+    a copied FLAC keeps the header of the whole source, whose length is wrong for a slice.
+    """
+    _interval_input(path, start, end)  # validates the interval
+    start = start or 0
+    # Demuxers seek only to their index points (Matroska clusters, video keyframes) and a copy
+    # keeps every packet from there: seek near the start, then drop the packets before it.
+    coarse = max(0.0, start - COPY_SEEK_MARGIN)
+    cmd = ['ffmpeg', '-v', 'error']
+    if coarse > 0:
+        cmd += ['-ss', str(coarse)]
+    cmd += ['-i', str(path)]
+    if start > coarse:
+        cmd += ['-ss', str(start - coarse)]
+    if end is not None:
+        cmd += ['-t', str(end - start)]
+    # A file, not a pipe: FLAC and WAV write their length into the header once they are done
+    with tempfile.TemporaryDirectory() as directory:
+        target = os.path.join(directory, 'slice')
+        cmd += ['-map', '0:a:0', '-vn', '-sn', '-dn', '-c:a', codec, '-avoid_negative_ts', 'make_zero',
+                '-f', muxer, target]
+        subprocess.run(cmd, check=True, capture_output=True)
+        with open(target, 'rb') as file:
+            return file.read()
+
+COPY_SEEK_MARGIN = 30.0
+
+OPUS_BITRATE = '64k'
+
+def audio_slice_opus(path, start=None, end=None):
+    """The interval of the first audio stream encoded to mono Opus in an Ogg container."""
+    cmd = _interval_input(path, start, end)
+    cmd += ['-map', '0:a:0', '-vn', '-sn', '-dn', '-ac', '1']
+    if _has_libopus():
+        cmd += ['-c:a', 'libopus', '-b:a', OPUS_BITRATE, '-application', 'voip']
+    else:
+        # FFmpeg's own Opus encoder is marked experimental and only takes 48 kHz
+        cmd += ['-c:a', 'opus', '-strict', '-2', '-ar', '48000', '-b:a', OPUS_BITRATE]
+    # Without it, Opus encoded from AAC starts at a negative time, and libsndfile (which MAI-Transcribe
+    # uses to read it) rejects the file as malformed
+    cmd += ['-avoid_negative_ts', 'make_zero', '-f', 'ogg', 'pipe:1']
+    return subprocess.run(cmd, check=True, capture_output=True).stdout
+
+_LIBOPUS = []
+
+def _has_libopus():
+    if not _LIBOPUS:
+        _LIBOPUS.append(_ffmpeg_has_encoder('libopus'))
+    return _LIBOPUS[0]
 
 def _ffmpeg_has_encoder(encoder_name: str) -> bool:
     """Check if the current ffmpeg installation supports a given audio encoder."""

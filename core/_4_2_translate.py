@@ -81,27 +81,28 @@ def translate_all():
                 raise
 
     results.sort(key=lambda x: x[0])  # Sort results based on original order
-    
+
     # 💾 Save results to lists and Excel file
     src_text, trans_text = [], []
     for i, chunk in enumerate(chunks):
         chunk_lines = chunk.split('\n')
         src_text.extend(chunk_lines)
-        
-        # Calculate similarity between current chunk and translation results
+
+        # Each result carries the index of its chunk: check that it is the text of that chunk.
+        # (Comparing every chunk with every result cost quadratic time on long videos.)
+        index, source, translation = results[i]
         chunk_text = ''.join(chunk_lines).lower()
-        matching_results = [(r, similar(''.join(r[1].split('\n')).lower(), chunk_text)) 
-                          for r in results]
-        best_match = max(matching_results, key=lambda x: x[1])
-        
+        source_text = ''.join(source.split('\n')).lower()
+        similarity = 1.0 if source_text == chunk_text else similar(source_text, chunk_text)
+
         # Check similarity and handle exceptions
-        if best_match[1] < 0.9:
+        if index != i or similarity < 0.9:
             console.print(f"[yellow]Warning: No matching translation found for chunk {i}[/yellow]")
             raise ValueError(f"Translation matching failed (chunk {i})")
-        elif best_match[1] < 1.0:
-            console.print(f"[yellow]Warning: Similar match found (chunk {i}, similarity: {best_match[1]:.3f})[/yellow]")
-            
-        trans_text.extend(best_match[0][2].split('\n'))
+        elif similarity < 1.0:
+            console.print(f"[yellow]Warning: Similar match found (chunk {i}, similarity: {similarity:.3f})[/yellow]")
+
+        trans_text.extend(translation.split('\n'))
     
     # Trim long translation text
     df_text = pd.read_excel(_2_CLEANED_CHUNKS)
@@ -111,7 +112,22 @@ def translate_all():
     df_time = align_timestamp(df_text, df_translate, subtitle_output_configs, output_dir=None, for_display=False)
     console.print(df_time)
     # apply check_len_then_trim to df_time['Translation'], only when duration > MIN_TRIM_DURATION.
-    df_time['Translation'] = df_time.apply(lambda x: check_len_then_trim(x['Translation'], x['duration']) if x['duration'] > load_key("min_trim_duration") else x['Translation'], axis=1)
+    # Lines that need shortening each wait for an LLM request, so they run in parallel.
+    min_trim_duration = load_key("min_trim_duration")
+    rows = [(i, text, duration) for i, (text, duration) in enumerate(zip(df_time['Translation'], df_time['duration']))
+            if duration > min_trim_duration]
+    trimmed = list(df_time['Translation'])
+    with concurrent.futures.ThreadPoolExecutor(max_workers=load_key("max_workers")) as executor:
+        futures = {executor.submit(check_len_then_trim, text, duration): i for i, text, duration in rows}
+        try:
+            for future in concurrent.futures.as_completed(futures):
+                check_cancel()
+                trimmed[futures[future]] = future.result()
+        except BaseException:
+            for f in futures:
+                f.cancel()
+            raise
+    df_time['Translation'] = trimmed
     console.print(df_time)
     
     df_time.to_excel(_4_2_TRANSLATION, index=False)

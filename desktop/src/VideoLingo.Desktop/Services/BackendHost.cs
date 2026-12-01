@@ -7,11 +7,12 @@ using VideoLingo.Client;
 
 namespace VideoLingo.Desktop.Services;
 
-public enum BackendState { Stopped, Starting, Ready, RepoMissing, NotInstalled, Failed }
+public enum BackendState { Stopped, Starting, Installing, Ready, RepoMissing, NotInstalled, Failed }
 
 /// <summary>
 /// Starts the Python API (uv run start.py --api --port 0) as a hidden child process in a kill-on-close
-/// job, waits for its ready line and /health, and stops it again.
+/// job, waits for its ready line and /health, and stops it again. StartAsync(install: true) first
+/// installs (uv run start.py --install) when the check fails, with the output on the Log page, then checks again.
 /// </summary>
 public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : ObservableObject
 {
@@ -20,7 +21,9 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
 
     private Process? _process;
     private JobObject? _job;
+    private JobObject? _installJob;
     private bool _stopping;
+    private int _generation;
     private Action<Action> _post = action => action();
 
     [ObservableProperty] public partial BackendState State { get; private set; }
@@ -38,9 +41,12 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
 
     public void Attach(Action<Action> post) => _post = post;
 
-    public async Task StartAsync()
+    /// <param name="install">Install the environment when the check fails (not when uv itself is missing);
+    /// otherwise the state becomes NotInstalled and the user starts the install from the banner.</param>
+    public async Task StartAsync(bool install = false)
     {
         await StopAsync();
+        var generation = ++_generation;
         _stopping = false;
         Set(BackendState.Starting, null);
 
@@ -60,9 +66,24 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         else
         {
             var check = await CheckEnvironmentAsync(Repo);
+            if (check is { UvMissing: false } && install && generation == _generation)
+            {
+                var failed = await InstallAsync(Repo);
+                if (generation != _generation)
+                    return; // stopped or restarted meanwhile
+                if (failed is not null)
+                {
+                    Set(BackendState.NotInstalled, failed);
+                    return;
+                }
+                Set(BackendState.Starting, null);
+                check = await CheckEnvironmentAsync(Repo);
+            }
+            if (generation != _generation)
+                return;
             if (check is not null)
             {
-                Set(BackendState.NotInstalled, check);
+                Set(BackendState.NotInstalled, check.Message);
                 return;
             }
             start = new ProcessStartInfo("uv", "run start.py --api --port 0");
@@ -174,11 +195,13 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         }
         _job?.Dispose(); // kills whatever is left of the process tree
         _job = null;
+        _installJob?.Dispose();
+        _installJob = null;
         process?.Dispose();
         _process = null;
         Api = null;
         Health = null;
-        if (State is BackendState.Ready or BackendState.Starting)
+        if (State is BackendState.Ready or BackendState.Starting or BackendState.Installing)
             Set(BackendState.Stopped, null);
     }
 
@@ -200,6 +223,8 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         _stopping = true;
         _job?.Dispose();
         _job = null;
+        _installJob?.Dispose();
+        _installJob = null;
     }
 
     // ------------
@@ -219,8 +244,48 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         start.Environment["PYTHONIOENCODING"] = "utf-8";
     }
 
+    private sealed record CheckFailure(string Message, bool UvMissing = false);
+
+    /// <summary>
+    /// `uv run start.py --install` (uv sync, FFmpeg, config.yaml from the example) as a hidden child in its
+    /// own kill-on-close job, streaming to the Log page: null when it succeeded, otherwise why not.
+    /// </summary>
+    private async Task<string?> InstallAsync(string repo)
+    {
+        var start = new ProcessStartInfo("uv", "run start.py --install");
+        Configure(start, repo);
+        Set(BackendState.Installing, null);
+        log.Add($"[app] Installing VideoLingo's environment in {repo}: {start.FileName} {start.Arguments}");
+        var job = new JobObject();
+        _installJob = job;
+        try
+        {
+            using var process = new Process { StartInfo = start };
+            process.OutputDataReceived += (_, e) => { if (e.Data is not null) log.Add(e.Data); };
+            process.ErrorDataReceived += (_, e) => { if (e.Data is not null) log.Add(e.Data); };
+            process.Start();
+            job.Add(process);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            await process.WaitForExitAsync();
+            var code = process.ExitCode;
+            log.Add($"[app] The installation exited with code {code}.");
+            return code == 0 ? null : $"The installation failed with exit code {code}.\n{log.Tail(8)}";
+        }
+        catch (Win32Exception ex)
+        {
+            return $"{start.FileName}: {ex.Message}";
+        }
+        finally
+        {
+            job.Dispose();
+            if (_installJob == job)
+                _installJob = null;
+        }
+    }
+
     /// <summary>`uv run start.py --check`: null when the environment is installed, otherwise why not.</summary>
-    private async Task<string?> CheckEnvironmentAsync(string repo)
+    private async Task<CheckFailure?> CheckEnvironmentAsync(string repo)
     {
         var start = new ProcessStartInfo("uv", "run start.py --check");
         Configure(start, repo);
@@ -234,15 +299,15 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
             var text = (await output + await errors).Trim();
             foreach (var line in text.Split('\n'))
                 log.Add($"[check] {line.TrimEnd()}");
-            return process.ExitCode == 0 ? null : LastLines(text, 6);
+            return process.ExitCode == 0 ? null : new CheckFailure(CheckSummary(text, 6));
         }
         catch (Win32Exception)
         {
-            return "uv was not found. Install uv (https://docs.astral.sh/uv/) and make sure it is on PATH.";
+            return new CheckFailure("uv was not found. Install uv (https://docs.astral.sh/uv/) and make sure it is on PATH.", UvMissing: true);
         }
         catch (OperationCanceledException)
         {
-            return "The environment check did not finish within 3 minutes.";
+            return new CheckFailure("The environment check did not finish within 3 minutes.");
         }
     }
 
@@ -274,6 +339,14 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
 
     private static string LastLines(string text, int count) =>
         string.Join("\n", text.Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).TakeLast(count));
+
+    /// <summary>The check's last lines without its "run uv run start.py …" hints: the banner's Install button does that.</summary>
+    private static string CheckSummary(string text, int count) =>
+        LastLines(string.Join("\n", text.Split('\n').Select(l => RunHint().Replace(l.TrimEnd(), m => m.Groups["sep"].Value == "." ? "." : ""))), count);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<sep>[.;,])?\s*(?:then\s+)?\brun uv run start\.py.*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex RunHint();
 
     private void Set(BackendState state, string? message) => _post(() =>
     {

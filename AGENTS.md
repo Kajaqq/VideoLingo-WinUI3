@@ -12,7 +12,7 @@ For how the system works (stages, backends, data contracts, API endpoints), read
 uv run start.py            # uv sync, fetch FFmpeg, launch Streamlit UI (port 8501)
 uv run start.py --api      # local FastAPI server (http://127.0.0.1:8000/docs)
 uv run start.py --check    # environment health check (installs nothing)
-uv run start.py --install  # sync the environment (uv sync) and fetch FFmpeg, no launch
+uv run start.py --install  # sync the environment (uv sync) and fetch FFmpeg, create config.yaml from the example, no launch
 uv run --no-sync pytest -q                         # offline test suite (after start.py has synced)
 uv run --no-sync pytest -q tests/test_api.py -k status   # single file / single test
 ```

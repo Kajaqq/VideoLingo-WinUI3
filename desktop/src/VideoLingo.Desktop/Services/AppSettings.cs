@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace VideoLingo.Desktop.Services;
 
@@ -13,14 +14,13 @@ public sealed class AppSettings
 
     private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoLingo.Desktop");
     private static string FilePath => Path.Combine(Folder, "settings.json");
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public static AppSettings Load()
     {
         try
         {
             return File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new()
+                ? JsonSerializer.Deserialize(File.ReadAllText(FilePath), AppSettingsJson.Default.AppSettings) ?? new()
                 : new();
         }
         catch (Exception)
@@ -32,7 +32,7 @@ public sealed class AppSettings
     public void Save()
     {
         Directory.CreateDirectory(Folder);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, AppSettingsJson.Default.AppSettings));
     }
 
     /// <summary>The configured repository, or the first folder above the app that has start.py and api.py.</summary>
@@ -51,3 +51,7 @@ public sealed class AppSettings
     public static bool IsRepo(string? path) =>
         !string.IsNullOrWhiteSpace(path) && File.Exists(Path.Combine(path, "start.py")) && File.Exists(Path.Combine(path, "api.py"));
 }
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class AppSettingsJson : JsonSerializerContext;

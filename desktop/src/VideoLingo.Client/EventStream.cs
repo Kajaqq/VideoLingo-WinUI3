@@ -18,7 +18,7 @@ public sealed record ApiEvent(long Id, string Kind, JsonElement Data)
     public int GetInt(string name) =>
         Data.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
 
-    public StatusInfo? AsSnapshot() => Kind == "snapshot" ? Data.Deserialize<StatusInfo>(ApiJson.Options) : null;
+    public StatusInfo? AsSnapshot() => Kind == "snapshot" ? Data.Deserialize(ApiJsonContext.Default.StatusInfo) : null;
 }
 
 /// <summary>
