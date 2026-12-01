@@ -1,0 +1,98 @@
+# ------------
+# uv project for VideoLingo
+# ------------
+# `uv sync` builds .venv from this file and uv.lock; `uv run <script>` uses it.
+# The dependency list mirrors requirements.txt, which installer.py still uses
+# for pip installs. Keep both in step when changing a pin.
+
+[project]
+name = "videolingo"
+version = "3.2.0"
+description = "Video translation, localization and dubbing: ASR, LLM translation, bilingual subtitles and TTS"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    "librosa>=0.11,<2",
+    "numpy>=1.26,<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "numpy>=2.1,<3; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    # Recent Numba/llvmlite releases no longer ship Intel macOS wheels.
+    "numba>=0.61,<0.63; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "openai>=1.109.1,<4",
+    "opencv-python>=4.11,<6",
+    "openpyxl>=3.1.5,<4",
+    "pandas>=2.2.3,<4",
+    "pydub>=0.25.1,<0.26",
+    "static-ffmpeg==3.0",
+    "PyYAML>=6.0.3,<7",
+    "requests>=2.32.5,<3",
+    "msgpack>=1.0,<2",
+    "spacy>=3.8.7,<3.9",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "streamlit>=1.49.1,<2",
+    "streamlit-searchbox>=0.1.24,<0.2",
+    "yt-dlp>=2026.6.9",
+    "json-repair>=0.58.6,<1",
+    "ruamel.yaml>=0.19.1,<0.20",
+    "InquirerPy>=0.3.4,<0.4",
+    "uharfbuzz>=0.57,<1",
+    "budoux>=0.10,<0.11",
+    "fonttools>=4.68,<5",
+    "autocorrect-py>=2.14,<3",
+    "edge-tts>=7.2.8,<8",
+    # Local ASR: qwen-asr (Transformers 4) on Windows/Linux/Intel Mac,
+    # mlx-audio (Transformers 5) on Apple Silicon.
+    "qwen-asr==0.0.6; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    "silero-vad>=6.2.3,<6.3",
+    "transformers>=4.57.6,<5; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    "huggingface-hub>=0.36.2,<1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    "mlx-audio>=0.5.5,<0.6; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "transformers>=5.14,<6; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "huggingface-hub>=1,<2; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "nagisa==0.2.11; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "soynlp==0.0.493; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "torchaudio==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "torchvision==0.17.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "torch==2.8.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "torchaudio==2.8.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "torchvision==0.23.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "syllables>=1.1.5,<2",
+    "pypinyin>=0.55,<1",
+    "g2p-en>=2.1,<3",
+    "xmltodict>=1.0.4,<2",
+]
+
+[project.optional-dependencies]
+# Vocal separation. Its sphn dependency has no Intel macOS wheel.
+demucs = [
+    "demucs>=4.1.0,<5; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+# ------------
+# uv settings
+# ------------
+
+[tool.uv]
+# Flat layout (core/, api.py, st.py): run from the checkout, don't build a wheel.
+package = false
+
+# Windows and Linux get CUDA 12.8 PyTorch wheels (they fall back to CPU without a GPU).
+# macOS uses PyPI. For another build, change the url, e.g. .../whl/cu126 or .../whl/cpu.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+torchaudio = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
