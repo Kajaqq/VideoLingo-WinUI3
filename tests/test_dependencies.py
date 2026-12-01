@@ -520,7 +520,9 @@ def test_mai_sidebar_adds_credentials_to_an_older_config(monkeypatch, tmp_path):
     from core.utils import config_utils
 
     config = tmp_path / 'config.yaml'
-    data = config_utils.yaml.load((ROOT / 'config.yaml').read_text(encoding='utf-8'))
+    data = config_utils.yaml.load((ROOT / 'config.yaml.example').read_text(encoding='utf-8'))
+    data['whisper']['runtime'] = 'local'
+    data['whisper']['mai_provider'] = 'azure'
     data['whisper'].pop('mai_api_key', None)
     data['whisper'].pop('mai_region', None)
     with config.open('w', encoding='utf-8') as output:
@@ -544,7 +546,8 @@ def test_mai_sidebar_switches_to_openrouter_on_older_config(monkeypatch, tmp_pat
     from core.utils import config_utils
 
     config = tmp_path / 'config.yaml'
-    data = config_utils.yaml.load((ROOT / 'config.yaml').read_text(encoding='utf-8'))
+    data = config_utils.yaml.load((ROOT / 'config.yaml.example').read_text(encoding='utf-8'))
+    data['whisper']['runtime'] = 'local'
     data['whisper'].pop('mai_provider', None)
     data['whisper'].pop('mai_openrouter_api_key', None)
     with config.open('w', encoding='utf-8') as output:
@@ -573,7 +576,7 @@ def test_restoring_the_subtitle_lengths_resets_an_older_config(monkeypatch, tmp_
     from core.utils import config_utils
 
     config = tmp_path / 'config.yaml'
-    data = config_utils.yaml.load((ROOT / 'config.yaml').read_text(encoding='utf-8'))
+    data = config_utils.yaml.load((ROOT / 'config.yaml.example').read_text(encoding='utf-8'))
     data['max_split_length'] = 25
     data['subtitle']['max_length'] = 75  # the old defaults, made for counted characters
     data['subtitle']['target_multiplier'] = 1.2
