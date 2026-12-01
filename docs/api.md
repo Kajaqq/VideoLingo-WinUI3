@@ -88,6 +88,7 @@ data: {"run_id": "…", "done": 17, "total": 64, "detail": "Translated 17/64 chu
 | `step` | `index`, `total`, `label`, `overall` |
 | `progress` | `done`, `total`, `detail`, `overall`: progress inside the step (ASR segments, translation chunks), at most ~10 a second |
 | `log` | `text`: one console line, while an operation is active (only when started through `api.py`) |
+| `cost` | `cost`, `requests`: the LLM cost of this run so far in USD, when the server reports it (OpenRouter) |
 
 Every event has `run_id`, new for each operation. On reconnect send the last `id` as
 `Last-Event-ID` (or `?after=<id>`): missed events are replayed while they are still kept (the
@@ -128,9 +129,27 @@ Helpers for a settings page:
 | Request | Result |
 |---|---|
 | `GET /settings/options` | `recognition_languages` (`code`, `label`), `enums` (the fixed choices above), `whisperx_installed`, `demucs_available`, `video_formats`, `audio_formats` |
-| `POST /settings/check-llm` | `{"ok", "error"}`: one test request to the configured LLM, never from the cache |
-| `GET /settings/llm-models` | `{"models": [...]}` from the base URL's `/models`; empty when it can not be read |
+| `POST /settings/check-llm` | `{"ok", "error", "credits"}`: one test request to the configured LLM, never from the cache. For OpenRouter, `credits` has `usage`, `limit`, `limit_remaining` and `is_free_tier` of the key (USD) |
+| `GET /settings/llm-models` | `{"models": [...], "details": [...]}` from the base URL's `/models`; empty when it can not be read. For OpenRouter, `details` lists `id`, `name`, `context_length`, `prompt_price` / `completion_price` (USD per million tokens, `null` when unknown), `json` and `reasoning` support |
 | `POST /settings/detect-azure-region` | `{"region"}`: the region of the saved `whisper.mai_api_key`, saved to `whisper.mai_region` when found |
+
+## OpenRouter
+
+When `api.base_url` points at `openrouter.ai`, LLM requests also use OpenRouter's own options,
+all optional, from `api.openrouter.*` (added with `PATCH /settings` to an older `config.yaml`):
+
+| Setting | Sent as |
+|---|---|
+| `fallback_models` (list) | `models`: tried in order when `api.model` fails or is unavailable |
+| `sort` (`""`, `price`, `throughput`, `latency`) | `provider.sort` |
+| `deny_data_collection` (bool) | `provider.data_collection: "deny"` |
+| `reasoning_effort` (`""`, `none` … `xhigh`) | `reasoning: {effort, exclude: true}` |
+
+JSON requests (`api.llm_support_json`) add `provider.require_parameters: true`, so only providers
+that honour `response_format` answer. Requests carry the attribution headers `HTTP-Referer` and
+`X-OpenRouter-Title: VideoLingo`. The reported cost, and the model and provider that answered,
+are saved with each entry in `output/gpt_log/`, and `/status` has `llm_cost` (USD, this run;
+`null` when nothing reported a cost). Other servers get the plain OpenAI request, as before.
 
 ## Input and results state
 

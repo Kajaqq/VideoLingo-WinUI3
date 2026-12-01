@@ -25,6 +25,9 @@ ASR_RUNTIMES = ("local", "elevenlabs", "mai")
 LOCAL_BACKENDS = ("qwen", "whisperx")
 MAI_PROVIDERS = ("azure", "openrouter")
 YTB_RESOLUTIONS = ("360", "1080", "best")
+# OpenRouter only; "" leaves the choice to OpenRouter / the model
+OPENROUTER_SORTS = ("", "price", "throughput", "latency")
+OPENROUTER_EFFORTS = ("", "none", "minimal", "low", "medium", "high", "xhigh")
 
 
 def recognition_languages(configured=None):
@@ -51,6 +54,8 @@ def enum_settings():
         "subtitle.sub_video_subtitles": BURN_MODES,
         "subtitle.dub_video_subtitles": BURN_MODES,
         "ytb_resolution": YTB_RESOLUTIONS,
+        "api.openrouter.sort": OPENROUTER_SORTS,
+        "api.openrouter.reasoning_effort": OPENROUTER_EFFORTS,
     }
 
 
@@ -93,6 +98,64 @@ def fetch_model_list(base_url, api_key):
         return sorted([m["id"] for m in data if "id" in m])
     except Exception:
         return []
+
+
+def per_million(price):
+    """OpenRouter prices are USD per token as strings; routers use "-1" (unknown)."""
+    try:
+        value = float(price)
+    except (TypeError, ValueError):
+        return None
+    return round(value * 1_000_000, 4) if value >= 0 else None
+
+
+def fetch_model_details(base_url, api_key):
+    """Price, context and JSON support per model from OpenRouter's /models; [] for other servers."""
+    import requests
+    from core.utils.ask_gpt import is_openrouter, normalize_base_url
+
+    if not base_url or not is_openrouter(base_url):
+        return []
+    try:
+        resp = requests.get(normalize_base_url(base_url) + "/models",
+                            headers={"Authorization": f"Bearer {api_key}"} if api_key else {}, timeout=10)
+        resp.raise_for_status()
+        data = resp.json().get("data", [])
+    except Exception:
+        return []
+    details = []
+    for model in data:
+        if "id" not in model:
+            continue
+        pricing = model.get("pricing") or {}
+        parameters = model.get("supported_parameters") or []
+        details.append({
+            "id": model["id"],
+            "name": model.get("name") or model["id"],
+            "context_length": model.get("context_length"),
+            "prompt_price": per_million(pricing.get("prompt")),
+            "completion_price": per_million(pricing.get("completion")),
+            "json": "response_format" in parameters or "structured_outputs" in parameters,
+            "reasoning": "reasoning" in parameters,
+        })
+    return sorted(details, key=lambda m: m["id"])
+
+
+def fetch_credits(base_url, api_key):
+    """Usage and limit of an OpenRouter key from /key; None for other servers or on errors."""
+    import requests
+    from core.utils.ask_gpt import is_openrouter, normalize_base_url
+
+    if not base_url or not api_key or not is_openrouter(base_url):
+        return None
+    try:
+        resp = requests.get(normalize_base_url(base_url) + "/key",
+                            headers={"Authorization": f"Bearer {api_key}"}, timeout=10)
+        resp.raise_for_status()
+        data = resp.json().get("data") or {}
+    except Exception:
+        return None
+    return {key: data.get(key) for key in ("usage", "limit", "limit_remaining", "is_free_tier")}
 
 
 def check_api():

@@ -15,6 +15,16 @@ api:
   base_url: 'https://api.openlux.ai/v1'
   model: 'gpt-6-luna'
   llm_support_json: false
+  # OpenRouter only (used when base_url is openrouter.ai; leave empty for OpenRouter's defaults)
+  openrouter:
+    # *Models tried in order when the model above fails or is unavailable, e.g. ['google/gemini-3-flash']
+    fallback_models: []
+    # *Provider order: '' (OpenRouter's default), 'price', 'throughput' or 'latency'
+    sort: ''
+    # *Only use providers that do not store or train on your prompts
+    deny_data_collection: false
+    # *Reasoning effort of reasoning models: '' (model default), 'none', 'minimal', 'low', 'medium', 'high', 'xhigh'
+    reasoning_effort: ''
 # *Number of LLM multi-threaded accesses, set to 1 if using local LLM
 max_workers: 4
 

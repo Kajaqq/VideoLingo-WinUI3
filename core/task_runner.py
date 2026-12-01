@@ -32,6 +32,8 @@ class TaskRunner:
     sub_done: int = 0  # progress inside the current step, from report()
     sub_total: int = 0
     detail: str = ""
+    llm_cost: float = 0.0  # LLM cost of this run in USD, when the server reports it (OpenRouter)
+    llm_requests: int = 0  # requests with a reported cost
     seq: int = 0  # id of the last event
 
     # Internal
@@ -82,6 +84,18 @@ class TaskRunner:
             runner._last_report = now
             runner._emit("progress", done=done, total=total, detail=detail, overall=runner.progress)
 
+    @classmethod
+    def add_cost(cls, cost):
+        """Add the cost of one LLM request (called from worker threads); a no-op without an active runner."""
+        runner = cls._current
+        if runner is None:
+            return
+        with runner._events_lock:
+            runner.llm_cost += cost
+            runner.llm_requests += 1
+            total, requests = runner.llm_cost, runner.llm_requests
+        runner._emit("cost", cost=total, requests=requests)
+
     # ------ Events (read by the local API) ------
 
     def _emit(self, kind, **data):
@@ -124,6 +138,7 @@ class TaskRunner:
         self.pause_message = ""
         self.sub_done = self.sub_total = 0
         self.detail = ""
+        self.llm_cost, self.llm_requests = 0.0, 0
         self.run_id = uuid.uuid4().hex
         self.state = "running"
         self._emit_state()

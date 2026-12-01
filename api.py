@@ -206,6 +206,7 @@ def status():
         "detail": runner.detail or None,
         "error": runner.error_msg or None,
         "pause_message": runner.pause_message or None,
+        "llm_cost": round(runner.llm_cost, 6) if runner.llm_requests else None,
         "files": files,
         **stage_results(files),
     }
@@ -260,6 +261,8 @@ def addable_keys():
         "whisper.backend": "qwen", "whisper.mai_provider": "azure", "whisper.mai_api_key": "",
         "whisper.mai_region": "", "whisper.mai_openrouter_api_key": "",
         "translation_style": "", "pause_after_translate": False, "subtitle.target_multiplier": 1.0,
+        "api.openrouter.fallback_models": [], "api.openrouter.sort": "",
+        "api.openrouter.deny_data_collection": False, "api.openrouter.reasoning_effort": "",
     }
     keys.update({key: default for key, default in BURN_MODE_KEYS.values()})
     keys.update({f"subtitle.style.{kind}.{key}": value
@@ -334,16 +337,21 @@ def settings_options():
 @app.post("/settings/check-llm")
 def check_llm():
     """One test request to the configured LLM, never answered from the cache."""
-    from core.settings_options import check_api
+    from core.settings_options import check_api, fetch_credits
     ok, error = check_api()
-    return {"ok": ok, "error": error or None}
+    credits = fetch_credits(load_key("api.base_url"), load_key("api.key")) if ok else None
+    return {"ok": ok, "error": error or None, "credits": credits}
 
 
 @app.get("/settings/llm-models")
 def llm_models():
-    """Model names from the configured base URL's /models; empty when it can not be read."""
-    from core.settings_options import fetch_model_list
-    return {"models": fetch_model_list(load_key("api.base_url"), load_key("api.key"))}
+    """Model names from the configured base URL's /models; empty when it can not be read.
+    For OpenRouter, details adds price (USD per million tokens), context length and JSON support."""
+    from core.settings_options import fetch_model_list, fetch_model_details
+    base_url, key = load_key("api.base_url"), load_key("api.key")
+    details = fetch_model_details(base_url, key)
+    models = [m["id"] for m in details] if details else fetch_model_list(base_url, key)
+    return {"models": models, "details": details}
 
 
 @app.post("/settings/detect-azure-region")

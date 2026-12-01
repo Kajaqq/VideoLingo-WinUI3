@@ -84,12 +84,12 @@ def test_secret_302_key_is_masked(client):
 def test_llm_helpers(client, monkeypatch):
     import core.settings_options as options
     monkeypatch.setattr(options, "check_api", lambda: (False, "ValueError: API key is not set"))
-    assert client.post("/settings/check-llm").json() == {"ok": False, "error": "ValueError: API key is not set"}
+    assert client.post("/settings/check-llm").json() == {"ok": False, "error": "ValueError: API key is not set", "credits": None}
     monkeypatch.setattr(options, "check_api", lambda: (True, ""))
-    assert client.post("/settings/check-llm").json() == {"ok": True, "error": None}
+    assert client.post("/settings/check-llm").json() == {"ok": True, "error": None, "credits": None}
     seen = []
     monkeypatch.setattr(options, "fetch_model_list", lambda url, key: seen.append((url, key)) or ["a", "b"])
-    assert client.get("/settings/llm-models").json() == {"models": ["a", "b"]}
+    assert client.get("/settings/llm-models").json() == {"models": ["a", "b"], "details": []}
     assert seen == [("https://example.invalid/v1", "sk")]
 
 

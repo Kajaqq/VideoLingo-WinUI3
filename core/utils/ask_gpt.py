@@ -6,7 +6,7 @@ from threading import Lock
 from urllib.parse import urlparse
 import json_repair
 from openai import OpenAI
-from core.utils.config_utils import load_key
+from core.utils.config_utils import load_key, load_key_or
 from rich import print as rprint
 from core.utils.decorator import except_handler
 
@@ -17,7 +17,7 @@ from core.utils.decorator import except_handler
 LOCK = Lock()
 GPT_LOG_FOLDER = 'output/gpt_log'
 
-def _save_cache(model, prompt, resp_content, resp_type, resp, message=None, log_title="default"):
+def _save_cache(model, prompt, resp_content, resp_type, resp, message=None, log_title="default", usage=None):
     with LOCK:
         logs = []
         file = os.path.join(GPT_LOG_FOLDER, f"{log_title}.json")
@@ -25,7 +25,10 @@ def _save_cache(model, prompt, resp_content, resp_type, resp, message=None, log_
         if os.path.exists(file):
             with open(file, 'r', encoding='utf-8') as f:
                 logs = json.load(f)
-        logs.append({"model": model, "prompt": prompt, "resp_content": resp_content, "resp_type": resp_type, "resp": resp, "message": message})
+        entry = {"model": model, "prompt": prompt, "resp_content": resp_content, "resp_type": resp_type, "resp": resp, "message": message}
+        if usage:
+            entry.update(usage)  # cost, served_model, provider when the server reports them
+        logs.append(entry)
         with open(file, 'w', encoding='utf-8') as f:
             json.dump(logs, f, ensure_ascii=False, indent=4)
 
@@ -79,6 +82,46 @@ def normalize_base_url(base_url):
     return base_url
 
 # ------------
+# openrouter
+# ------------
+
+# App attribution: requests show up as VideoLingo in the user's OpenRouter activity
+OPENROUTER_HEADERS = {"HTTP-Referer": "https://github.com/Huanshere/VideoLingo", "X-OpenRouter-Title": "VideoLingo"}
+
+def is_openrouter(base_url):
+    host = (urlparse(base_url if "//" in str(base_url) else f"//{base_url}").hostname or "").lower()
+    return host == "openrouter.ai" or host.endswith(".openrouter.ai")
+
+def openrouter_body(json_mode):
+    """OpenRouter-only request fields from api.openrouter.* (all optional)."""
+    from core.settings_options import OPENROUTER_SORTS, OPENROUTER_EFFORTS
+    body = {}
+    fallbacks = [str(m).strip() for m in load_key_or("api.openrouter.fallback_models", []) or [] if str(m).strip()]
+    if fallbacks:
+        body["models"] = fallbacks
+    provider = {}
+    sort = load_key_or("api.openrouter.sort", "")
+    if sort and sort in OPENROUTER_SORTS:
+        provider["sort"] = sort
+    if load_key_or("api.openrouter.deny_data_collection", False):
+        provider["data_collection"] = "deny"
+    if json_mode:
+        provider["require_parameters"] = True  # only providers that honour response_format
+    if provider:
+        body["provider"] = provider
+    effort = load_key_or("api.openrouter.reasoning_effort", "")
+    if effort and effort in OPENROUTER_EFFORTS:
+        body["reasoning"] = {"effort": effort, "exclude": True}
+    return body
+
+def usage_details(resp_raw):
+    """(cost, served model, provider) of a response; cost is None when the server does not report it."""
+    extra = getattr(resp_raw, "model_extra", None) or {}
+    usage = getattr(resp_raw, "usage", None)
+    cost = (getattr(usage, "model_extra", None) or {}).get("cost") if usage is not None else None
+    return (float(cost) if isinstance(cost, (int, float)) else None), getattr(resp_raw, "model", None), extra.get("provider")
+
+# ------------
 # parse json response
 # ------------
 
@@ -113,7 +156,9 @@ def ask_gpt(prompt, resp_type=None, valid_def=None, log_title="default"):
 
     model = load_key("api.model")
     base_url = normalize_base_url(load_key("api.base_url"))
-    client = OpenAI(api_key=api_key, base_url=base_url)
+    openrouter = is_openrouter(base_url)
+    client = (OpenAI(api_key=api_key, base_url=base_url, default_headers=OPENROUTER_HEADERS) if openrouter
+              else OpenAI(api_key=api_key, base_url=base_url))
     response_format = {"type": "json_object"} if resp_type == "json" and load_key("api.llm_support_json") else None
 
     messages = [{"role": "user", "content": prompt}]
@@ -125,7 +170,16 @@ def ask_gpt(prompt, resp_type=None, valid_def=None, log_title="default"):
     )
     if response_format is not None:
         params["response_format"] = response_format
+    if openrouter and (body := openrouter_body(response_format is not None)):
+        params["extra_body"] = body
     resp_raw = client.chat.completions.create(**params)
+
+    cost, served_model, provider = usage_details(resp_raw)
+    usage = {key: value for key, value in (("cost", cost), ("served_model", served_model if served_model != model else None),
+                                           ("provider", provider)) if value is not None}
+    if cost is not None:
+        from core.task_runner import TaskRunner
+        TaskRunner.add_cost(cost)
 
     # process and return full result
     resp_content = resp_raw.choices[0].message.content
@@ -133,7 +187,7 @@ def ask_gpt(prompt, resp_type=None, valid_def=None, log_title="default"):
         try:
             resp = parse_json_response(resp_content)
         except ValueError as e:
-            _save_cache(model, prompt, resp_content, resp_type, None, log_title="error", message=str(e))
+            _save_cache(model, prompt, resp_content, resp_type, None, log_title="error", message=str(e), usage=usage)
             raise
     else:
         resp = resp_content
@@ -142,10 +196,10 @@ def ask_gpt(prompt, resp_type=None, valid_def=None, log_title="default"):
     if valid_def:
         valid_resp = valid_def(resp)
         if valid_resp['status'] != 'success':
-            _save_cache(model, prompt, resp_content, resp_type, resp, log_title="error", message=valid_resp['message'])
+            _save_cache(model, prompt, resp_content, resp_type, resp, log_title="error", message=valid_resp['message'], usage=usage)
             raise ValueError(f"❎ API response error: {valid_resp['message']}")
 
-    _save_cache(model, prompt, resp_content, resp_type, resp, log_title=log_title)
+    _save_cache(model, prompt, resp_content, resp_type, resp, log_title=log_title, usage=usage)
     return resp
 
 
