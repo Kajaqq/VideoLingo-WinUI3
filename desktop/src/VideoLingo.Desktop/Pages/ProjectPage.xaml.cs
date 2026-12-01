@@ -17,6 +17,7 @@ public sealed partial class ProjectPage : Page
 
     private string? _ownSubtitles;
     private string? _previewPath;
+    private bool _holdPreview; // output/ is about to be replaced or archived: keep the old file closed
 
     private static AppServices Services => App.Services;
     private static TaskState Work => Services.TaskState;
@@ -77,7 +78,15 @@ public sealed partial class ProjectPage : Page
         InputKind.Text = Loc.Get($"InputKind_{input.Kind}");
         InputSubtitles.Text = input.Subtitles is { } srt ? Loc.Format("ProjectUsesSubtitles", Path.GetFileName(srt)) : "";
         PreviewFrame.Visibility = input.Kind == "subtitle" ? Visibility.Collapsed : Visibility.Visible;
-        SetPreview(input.Kind == "subtitle" ? null : input.Media);
+        if (busy)
+            _holdPreview = false; // the operation is running; busy keeps the preview closed from here
+        SetPreview(busy || _holdPreview || input.Kind == "subtitle" ? null : input.Media);
+    }
+
+    private void ReleasePreview()
+    {
+        _holdPreview = true;
+        SetPreview(null);
     }
 
     private void SetPreview(string? path)
@@ -162,7 +171,7 @@ public sealed partial class ProjectPage : Page
         var existing = await ChooseExistingAsync();
         if (existing is null)
             return;
-        SetPreview(null); // the player must let go of the old file before output/ is cleared
+        ReleasePreview(); // the player must let go of the old file before output/ is cleared
         try
         {
             try
@@ -174,13 +183,18 @@ public sealed partial class ProjectPage : Page
                 // output/ holds files the app does not list (logs, caches): let the user choose too
                 existing = await AskExistingAsync();
                 if (existing is null)
+                {
+                    _holdPreview = false;
+                    Update();
                     return;
+                }
                 await Work.PrepareInputAsync(new InputRequest(source, subtitles, existing));
             }
             App.Window?.Navigate("Process");
         }
         catch (Exception ex)
         {
+            _holdPreview = false;
             ShowError(Loc.Get("ProjectPrepareFailed"), ex);
         }
     }
@@ -223,13 +237,14 @@ public sealed partial class ProjectPage : Page
             Loc.Get("Cancel"), Loc.Get("ProjectArchive"));
         if (answer != ContentDialogResult.Primary)
             return;
-        SetPreview(null);
+        ReleasePreview();
         try
         {
             await Work.ArchiveAsync();
         }
         catch (Exception ex)
         {
+            _holdPreview = false;
             ShowError(Loc.Get("ProjectArchiveFailed"), ex);
         }
     }

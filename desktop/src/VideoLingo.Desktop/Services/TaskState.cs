@@ -151,6 +151,11 @@ public sealed partial class TaskState : ObservableObject
             catch (OperationCanceledException)
             {
             }
+            catch (Exception)
+            {
+                // the stream retries connection errors itself; anything else ends it
+                _post(() => Connected = false);
+            }
         });
     }
 
@@ -160,6 +165,15 @@ public sealed partial class TaskState : ObservableObject
         _listen = null;
         Api = null;
         Connected = false;
+        // No more events will say how a running task ended (the backend stopped or crashed)
+        if (Active)
+        {
+            Active = false;
+            State = TaskStates.Stopped;
+            PauseMessage = null;
+            RaiseDerived();
+            UpdateSteps();
+        }
     }
 
     /// <summary>Re-read /status, e.g. after an operation was started.</summary>
@@ -188,6 +202,16 @@ public sealed partial class TaskState : ObservableObject
                     ApplyStatus(status);
                 return;
             case "state":
+                if (e.RunId is { Length: > 0 } && e.RunId != RunId)
+                {
+                    // A new run: nothing of the last run's position applies (its rows come from SetSteps)
+                    StepIndex = -1;
+                    StepLabel = null;
+                    TotalSteps = 0;
+                    Progress = 0;
+                    Detail = null;
+                    LlmCost = null;
+                }
                 State = e.GetString("state") ?? State;
                 PauseMessage = e.GetString("pause_message");
                 Error = e.GetString("error");

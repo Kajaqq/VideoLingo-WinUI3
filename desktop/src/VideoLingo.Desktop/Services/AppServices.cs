@@ -20,6 +20,7 @@ public sealed class AppServices
             if (Backend.Api is { } api)
                 TaskState.Listen(api);
         };
+        Backend.Stopping += () => TaskState.StopListening();
         Backend.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(BackendHost.State) && Backend.State != BackendState.Ready)

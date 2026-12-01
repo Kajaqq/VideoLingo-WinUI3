@@ -33,6 +33,9 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
     /// <summary>Raised on the UI thread when the API answers.</summary>
     public event Action? Ready;
 
+    /// <summary>Raised on the calling thread just before the API is asked to shut down.</summary>
+    public event Action? Stopping;
+
     public void Attach(Action<Action> post) => _post = post;
 
     public async Task StartAsync()
@@ -85,6 +88,23 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         }
         catch (Win32Exception ex)
         {
+            // Not started, or started outside the job: nothing may be left for StopAsync to touch
+            if (_process is { } failed)
+            {
+                try
+                {
+                    if (!failed.HasExited)
+                        failed.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException)
+                {
+                    // never started
+                }
+                failed.Dispose();
+                _process = null;
+            }
+            _job?.Dispose();
+            _job = null;
             Set(BackendState.NotInstalled, $"{start.FileName}: {ex.Message}");
             return;
         }
@@ -136,13 +156,16 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
     {
         _stopping = true;
         var process = _process;
-        if (process is not null && !process.HasExited && Api is not null)
+        if (process is not null && IsRunning(process) && Api is not null)
         {
+            // The open /events stream would keep the server waiting for it
+            Stopping?.Invoke();
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
                 await Api.ShutdownAsync(cts.Token);
-                await process.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+                using var exit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await process.WaitForExitAsync(exit.Token);
             }
             catch (Exception ex)
             {
@@ -157,6 +180,18 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         Health = null;
         if (State is BackendState.Ready or BackendState.Starting)
             Set(BackendState.Stopped, null);
+    }
+
+    private static bool IsRunning(Process process)
+    {
+        try
+        {
+            return !process.HasExited;
+        }
+        catch (InvalidOperationException)
+        {
+            return false; // never started
+        }
     }
 
     /// <summary>Synchronous last resort for app exit: closing the job ends the whole tree.</summary>

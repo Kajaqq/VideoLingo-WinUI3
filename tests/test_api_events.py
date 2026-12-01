@@ -187,3 +187,10 @@ def test_token(client, monkeypatch):
     assert client.get("/health").status_code == 401
     assert client.get("/health", headers={"authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/health", headers={"authorization": "Bearer s3cret"}).status_code == 200
+
+
+def test_follow_stream_ends_when_the_server_shuts_down(client, monkeypatch):
+    # uvicorn waits for open connections on shutdown, so a live stream has to end by itself
+    monkeypatch.setattr(api, "server", SimpleNamespace(should_exit=True))
+    response = client.get("/events")
+    assert [kind for _, kind, _ in parse(response.text)] == ["snapshot"]
