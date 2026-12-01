@@ -139,6 +139,10 @@ the absolute `media` path, the user's `subtitles` file, and an `error` when `out
 more than one candidate. `/status` also reports `transcribed` (`src.srt` exists) and
 `subtitled` (the subtitle stage finished), the same checks as the Streamlit page.
 
+`GET /plan?stage=subtitles&dubbing=false` returns `{"steps": [...]}`: the step labels that
+`POST /run` with the same `stage` and `dubbing` would run, in order. A client can list the steps
+before a run starts and match them with the `step` events.
+
 ## Review checkpoints in a client
 
 Instead of editing the files by hand at the `pause_before_translate` / `pause_after_translate`

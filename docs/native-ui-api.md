@@ -1,10 +1,11 @@
 # API additions for a native Windows UI (sketch)
 
-Status: design sketch. Implemented so far: `GET`/`PATCH /settings` with `update_keys`,
-`load_config` and `ConfigConflict` in `config_utils.py` (tests in `tests/test_api_settings.py`).
-Differences from the sketch below: the request needs `version`; types are checked but enum
-values are not yet (that waits for `/settings/options`); `update_key` keeps its own write path
-for now.
+Status: implemented, and used by the WinUI 3 app in `desktop/` (see `desktop/README.md`).
+The sections below are the original sketch; these notes list where the result differs.
+
+`GET`/`PATCH /settings` with `update_keys`, `load_config` and `ConfigConflict` in
+`config_utils.py` (tests in `tests/test_api_settings.py`). Differences from the sketch below:
+the request needs `version`; `update_key` keeps its own write path for now.
 
 Also implemented (see `docs/api.md`, tests in `tests/test_api_events.py`): `/events`, `/pause`,
 `TaskRunner.report` / `report_progress` (called per ASR segment in `core/_2_asr.py`, covering
@@ -15,7 +16,12 @@ Host check and `VIDEOLINGO_API_TOKEN`. Differences: a new connection always star
 Also implemented (tests in `tests/test_api_review.py`): `core/settings_options.py` (shared
 with the sidebar), `/settings/options`, `/settings/check-llm`, `/settings/llm-models`,
 `/settings/detect-azure-region`, enum checks in `PATCH /settings`, `GET /input`,
-`transcribed` / `subtitled` in `/status`, and `/review/terminology` / `/review/translation`.
+`transcribed` / `subtitled` in `/status`, `/review/terminology` / `/review/translation`, and
+`GET /plan` (the step labels of a run before it starts).
+
+One deliberate exception to the goal below: the desktop app reads finished files in `output/`
+directly (it plays the input with the SRTs from `/health.root` + `output/`, and copies an SRT on
+"Save as"). It still never writes `config.yaml` or `output/` itself.
 
 Goal: a native front end (WinUI 3 / WPF) that
 talks only to `uv run start.py --api` and never reads or writes `config.yaml` or `output/` itself.

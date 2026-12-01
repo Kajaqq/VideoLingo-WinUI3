@@ -1,0 +1,82 @@
+# VideoLingo for Windows (WinUI 3)
+
+A native Windows 11 front end for VideoLingo. It covers the subtitle workflow: input → speech
+recognition → translation → subtitle files and the subtitle video. Dubbing is not part of this
+version; use the Streamlit page for it.
+
+The app does no processing itself. It starts the local API server (`api.py`) of a VideoLingo
+checkout, talks to it over HTTP and Server-Sent Events, and stops it when it closes. The API is
+described in [`docs/api.md`](../docs/api.md).
+
+## Layout
+
+```
+desktop/
+  VideoLingo.Desktop.sln
+  src/VideoLingo.Client/          API client, event stream, SRT parser, settings document (no UI)
+  src/VideoLingo.Desktop/         WinUI 3 app (unpackaged, self-contained)
+  tests/VideoLingo.Client.Tests/  xUnit tests for the client, no Python needed
+```
+
+## Requirements
+
+- Windows 10 version 2004 or later (Windows 11 for the Mica backdrop), x64.
+- To build: the .NET 10 SDK. Visual Studio is optional; the Windows App SDK comes from NuGet.
+- To run: a VideoLingo checkout with its Python environment installed (`uv run start.py` once).
+  The published app needs no .NET or Windows App SDK installation.
+
+## Build, test, run
+
+```powershell
+dotnet build desktop/VideoLingo.Desktop.sln
+dotnet test desktop/tests/VideoLingo.Client.Tests
+desktop/src/VideoLingo.Desktop/bin/Debug/net10.0-windows10.0.19041.0/win-x64/VideoLingo.exe
+```
+
+## Publish
+
+```powershell
+dotnet publish desktop/src/VideoLingo.Desktop -p:PublishProfile=win-x64
+```
+
+The result is a self-contained folder in `desktop/publish/win-x64/` (about 280 MB) that can be
+copied anywhere. Start `VideoLingo.exe`. The project adds `VideoLingo.pri` to that folder after
+publishing, because an unpackaged publish leaves it out and the app does not start without it.
+
+## How the app finds and runs the backend
+
+- **Repository:** the folder set under Settings → Backend. When none is set, the app looks for
+  `start.py` and `api.py` in the folders above `VideoLingo.exe`. If it finds none, a banner
+  asks for the folder.
+- **Start:** `uv run start.py --check`, then `uv run start.py --api --port 0`. The server picks
+  a free port and prints `VIDEOLINGO_API_READY port=N`. The app then checks `GET /health` for API
+  level 2 or newer. If the environment is not installed yet, the app offers to open a terminal
+  that runs the installer.
+- **Python override:** set `VIDEOLINGO_PYTHON` to a Python executable (or set the Python path
+  in the app settings) to skip `uv` and run `api.py --port 0` with it directly.
+- **Security:** each start uses a random `VIDEOLINGO_API_TOKEN`, and the server accepts only
+  local host names.
+- **Lifetime:** the backend runs in a Windows job object, so it never outlives the app. On close
+  the app asks it to shut down (`POST /shutdown`) and kills it if that fails.
+- **Logs:** the backend's console output is on the Log page. App settings are kept in
+  `%LOCALAPPDATA%\VideoLingo.Desktop\settings.json`.
+
+## Pages
+
+| Page | What it does |
+|---|---|
+| Project | Shows the current input. Opens a video or audio file, a URL (yt-dlp) or an SRT; optional own subtitles. Archives or replaces existing output. |
+| Process | Generate subtitles or transcribe only, with steps, progress, live log, and Pause/Resume/Stop/Retry. |
+| Review | Edits the terminology and the translated lines at the two pause checkpoints, then continues. |
+| Results | Plays the input with the bilingual, translation or source subtitles, with a cue list that follows playback. Also saves a track as SRT, opens the subtitle video and the output folder, and archives. |
+| Settings | LLM, recognition, translation and subtitle settings, saved to `config.yaml` through `PATCH /settings`. |
+
+Settings are written through the API, which keeps the comments in `config.yaml`. If the file
+changed in the meantime (for example from the Streamlit page), the save is refused and the app
+reloads it.
+
+## Strings
+
+All UI text is in `src/VideoLingo.Desktop/Strings/en-US/Resources.resw`, referenced with `x:Uid`
+in XAML or `Loc.Get` in code. To add a language, copy the folder (for example `Strings/de-DE/`)
+and translate the values. Step labels and pause messages come from the backend in English.
