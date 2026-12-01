@@ -40,6 +40,10 @@ public sealed class VideoLingoApi(HttpClient http)
     public Task RunAsync(RunRequest request, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, "run", request, ct);
 
+    /// <summary>The step labels a run of this stage would go through.</summary>
+    public async Task<IReadOnlyList<string>> PlanAsync(string stage, bool dubbing = false, CancellationToken ct = default) =>
+        (await GetAsync<StepList>($"plan?stage={Uri.EscapeDataString(stage)}&dubbing={(dubbing ? "true" : "false")}", ct)).Steps;
+
     public Task PauseAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, "pause", null, ct);
     public Task ResumeAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, "resume", null, ct);
     public Task StopAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, "stop", null, ct);
@@ -91,6 +95,7 @@ public sealed class VideoLingoApi(HttpClient http)
     // ------------
 
     private sealed record ModelList(List<string> Models);
+    private sealed record StepList(List<string> Steps);
     private sealed record RegionResult(string? Region);
 
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)

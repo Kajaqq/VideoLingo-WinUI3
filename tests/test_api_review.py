@@ -199,3 +199,10 @@ def test_translation_edit_at_its_pause(client):
                 [rows[0], {"source": "Bye.", "translation": "  "}]):
         assert client.put("/review/translation", json={"rows": bad}).status_code == 422
     assert pipeline.read_translation()[1] == ["你好。", "回头见。"]
+
+
+def test_plan_lists_the_step_labels(client):
+    labels = client.get("/plan", params={"stage": "subtitles"}).json()["steps"]
+    assert labels == [label for label, _ in pipeline.SUBTITLE_STEPS] + ["Finalize subtitle outputs"]
+    assert client.get("/plan", params={"stage": "transcribe"}).json()["steps"] == [l for l, _ in pipeline.TRANSCRIBE_STEPS]
+    assert client.get("/plan", params={"stage": "nonsense"}).status_code == 422

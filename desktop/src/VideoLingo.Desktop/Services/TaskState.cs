@@ -28,6 +28,93 @@ public sealed partial class TaskState : ObservableObject
     [ObservableProperty] public partial IReadOnlyList<string> Files { get; private set; } = [];
     [ObservableProperty] public partial bool Connected { get; private set; }
 
+    /// <summary>What the app last started: subtitles, transcribe, input or archive (null after an app restart).</summary>
+    [ObservableProperty] public partial string? Operation { get; private set; }
+
+    /// <summary>The prepared input in output/, from GET /input.</summary>
+    [ObservableProperty] public partial InputInfo? Input { get; private set; }
+
+    /// <summary>The steps of the current or last run, with their status.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<StepItem> Steps { get; } = new();
+
+    // ------------
+    // operations
+    // ------------
+
+    public async Task RunAsync(string stage)
+    {
+        var api = Api ?? throw new InvalidOperationException("The backend is not running.");
+        var labels = await api.PlanAsync(stage);
+        await api.RunAsync(new RunRequest(stage));
+        Operation = stage;
+        SetSteps(labels);
+    }
+
+    public async Task PrepareInputAsync(InputRequest request)
+    {
+        var api = Api ?? throw new InvalidOperationException("The backend is not running.");
+        await api.PrepareInputAsync(request);
+        Operation = "input";
+        SetSteps(new[] { "Prepare input" });
+    }
+
+    public async Task ArchiveAsync()
+    {
+        var api = Api ?? throw new InvalidOperationException("The backend is not running.");
+        await api.ArchiveAsync();
+        Operation = "archive";
+        SetSteps(new[] { "Archive output" });
+    }
+
+    public async Task RefreshInputAsync()
+    {
+        if (Api is not { } api)
+            return;
+        try
+        {
+            var input = await api.InputAsync();
+            _post(() => Input = input);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void SetSteps(IEnumerable<string> labels)
+    {
+        Steps.Clear();
+        foreach (var label in labels)
+            Steps.Add(new StepItem(label));
+        UpdateSteps();
+    }
+
+    /// <summary>Mark the steps from the current state; unknown plans (app restarted mid-run) get generic rows.</summary>
+    private void UpdateSteps()
+    {
+        if (TotalSteps > 0 && Steps.Count != TotalSteps)
+        {
+            Steps.Clear();
+            for (var i = 0; i < TotalSteps; i++)
+                Steps.Add(new StepItem(i == StepIndex && StepLabel is not null ? StepLabel : Loc.Format("StepNumber", i + 1)));
+        }
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            var step = Steps[i];
+            if (i == StepIndex && StepLabel is not null && step.Label != StepLabel && step.Label.StartsWith(Loc.Format("StepNumber", ""), StringComparison.Ordinal))
+                Steps[i] = step = new StepItem(StepLabel);
+            step.Status = State switch
+            {
+                TaskStates.Completed => StepStatus.Done,
+                _ when i < StepIndex => StepStatus.Done,
+                _ when i > StepIndex => StepStatus.Pending,
+                TaskStates.Error => StepStatus.Failed,
+                TaskStates.Stopped or TaskStates.Stopping => StepStatus.Stopped,
+                TaskStates.Idle => StepStatus.Pending,
+                _ => StepStatus.Current,
+            };
+        }
+    }
+
     /// <summary>The review checkpoint the task is paused at, from its pause message.</summary>
     public ReviewCheckpoint Checkpoint =>
         State != TaskStates.Paused || PauseMessage is null ? ReviewCheckpoint.None
@@ -109,6 +196,7 @@ public sealed partial class TaskState : ObservableObject
                 if (State == TaskStates.Completed)
                     Progress = 1;
                 RaiseDerived();
+                UpdateSteps();
                 QueueRefresh();
                 return;
             case "step":
@@ -118,6 +206,7 @@ public sealed partial class TaskState : ObservableObject
                 StepLabel = e.GetString("label");
                 Progress = e.GetDouble("overall");
                 Detail = null;
+                UpdateSteps();
                 QueueRefresh();
                 return;
             case "progress":
@@ -145,6 +234,8 @@ public sealed partial class TaskState : ObservableObject
         if (!Files.SequenceEqual(status.Files))
             Files = status.Files;
         RaiseDerived();
+        UpdateSteps();
+        _ = RefreshInputAsync();
         Changed?.Invoke();
     }
 

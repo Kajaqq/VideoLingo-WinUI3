@@ -50,6 +50,73 @@
   <data name="BackendNotInstalledMessage" xml:space="preserve"><value>Install it once in a terminal, then restart the backend. {0}</value></data>
   <data name="BackendInstall" xml:space="preserve"><value>Install in a terminal</value></data>
 
+  <!-- Project page -->
+  <data name="ProjectTitle.Text" xml:space="preserve"><value>Project</value></data>
+  <data name="ProjectBusy.Title" xml:space="preserve"><value>A task is running.</value></data>
+  <data name="ProjectBusy.Message" xml:space="preserve"><value>A new input can be chosen when it has finished or was stopped.</value></data>
+  <data name="ProjectCurrent.Text" xml:space="preserve"><value>CURRENT INPUT</value></data>
+  <data name="ProjectNoInput.Text" xml:space="preserve"><value>No input yet. Choose a video, an audio file, a URL or an SRT file below.</value></data>
+  <data name="ProjectContinue.Content" xml:space="preserve"><value>Continue</value></data>
+  <data name="ProjectShowFolder.Content" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="ProjectStartOver.Content" xml:space="preserve"><value>Start over</value></data>
+  <data name="ProjectStartOverTitle" xml:space="preserve"><value>Start over?</value></data>
+  <data name="ProjectStartOverMessage" xml:space="preserve"><value>The current input and its results are moved to the history folder.</value></data>
+  <data name="ProjectArchiveFailed" xml:space="preserve"><value>The output could not be archived.</value></data>
+  <data name="ProjectUsesSubtitles" xml:space="preserve"><value>Uses your subtitles: {0}</value></data>
+  <data name="ProjectInputError" xml:space="preserve"><value>The input in the output folder is not clear.</value></data>
+  <data name="InputKind_video" xml:space="preserve"><value>Video</value></data>
+  <data name="InputKind_audio" xml:space="preserve"><value>Audio only: subtitle files, no video</value></data>
+  <data name="InputKind_subtitle" xml:space="preserve"><value>Subtitles only: translated subtitle files</value></data>
+  <data name="ProjectNew.Text" xml:space="preserve"><value>New input</value></data>
+  <data name="ProjectFile.Header" xml:space="preserve"><value>Video or audio file</value></data>
+  <data name="ProjectFile.Description" xml:space="preserve"><value>It is copied into the output folder; the original is not changed.</value></data>
+  <data name="ProjectOpenFile.Content" xml:space="preserve"><value>Open file…</value></data>
+  <data name="ProjectUrl.Header" xml:space="preserve"><value>Video URL</value></data>
+  <data name="ProjectUrl.Description" xml:space="preserve"><value>YouTube and other sites yt-dlp supports, at the chosen resolution.</value></data>
+  <data name="ProjectUrlBox.PlaceholderText" xml:space="preserve"><value>https://…</value></data>
+  <data name="ProjectDownload.Content" xml:space="preserve"><value>Download</value></data>
+  <data name="ProjectInvalidUrl" xml:space="preserve"><value>Enter an http or https address.</value></data>
+  <data name="ProjectSrt.Header" xml:space="preserve"><value>Subtitles only (SRT)</value></data>
+  <data name="ProjectSrt.Description" xml:space="preserve"><value>Translate an SRT file without a video. Set its language as the spoken language in the settings.</value></data>
+  <data name="ProjectOpenSrt.Content" xml:space="preserve"><value>Open SRT…</value></data>
+  <data name="ProjectOwnSubtitles.Header" xml:space="preserve"><value>Use my own subtitles</value></data>
+  <data name="ProjectOwnSubtitles.Description" xml:space="preserve"><value>Optional: an SRT for the next file or URL, used instead of speech recognition.</value></data>
+  <data name="ProjectChooseSrt.Content" xml:space="preserve"><value>Choose SRT…</value></data>
+  <data name="ProjectClearSrt.Content" xml:space="preserve"><value>Clear</value></data>
+  <data name="ProjectPrepareFailed" xml:space="preserve"><value>The input could not be prepared.</value></data>
+  <data name="ProjectExistingTitle" xml:space="preserve"><value>Replace the current project?</value></data>
+  <data name="ProjectExistingMessage" xml:space="preserve"><value>The output folder already has an input and its results. Archive moves them to the history folder; Delete removes them.</value></data>
+  <data name="ProjectArchive" xml:space="preserve"><value>Archive</value></data>
+  <data name="ProjectReplace" xml:space="preserve"><value>Delete</value></data>
+
+  <!-- Process page -->
+  <data name="ProcessTitle.Text" xml:space="preserve"><value>Process</value></data>
+  <data name="ProcessSubtitles.Text" xml:space="preserve"><value>Generate subtitles</value></data>
+  <data name="ProcessTranscribe.Text" xml:space="preserve"><value>Transcribe only</value></data>
+  <data name="ProcessPause.Text" xml:space="preserve"><value>Pause</value></data>
+  <data name="ProcessResume.Text" xml:space="preserve"><value>Resume</value></data>
+  <data name="ProcessStop.Text" xml:space="preserve"><value>Stop</value></data>
+  <data name="ProcessNoInput.Title" xml:space="preserve"><value>No input yet.</value></data>
+  <data name="ProcessNoInput.Message" xml:space="preserve"><value>Choose a video, audio file, URL or SRT on the Project page first.</value></data>
+  <data name="ProcessGoToProject.Content" xml:space="preserve"><value>Open Project</value></data>
+  <data name="ProcessPausedByUser" xml:space="preserve"><value>Paused.</value></data>
+  <data name="ProcessPausedForReview" xml:space="preserve"><value>Waiting for your review.</value></data>
+  <data name="ProcessReviewTerminology" xml:space="preserve"><value>The terms are ready. Check them on the Review page, then continue.</value></data>
+  <data name="ProcessReviewTranslation" xml:space="preserve"><value>The translation is ready. Check it on the Review page, then continue.</value></data>
+  <data name="ProcessReview.Content" xml:space="preserve"><value>Review…</value></data>
+  <data name="ProcessFailed" xml:space="preserve"><value>Failed at: {0}</value></data>
+  <data name="ProcessRetry.Content" xml:space="preserve"><value>Retry</value></data>
+  <data name="ProcessDoneSubtitles" xml:space="preserve"><value>The subtitles are ready.</value></data>
+  <data name="ProcessDoneTranscribe" xml:space="preserve"><value>The transcription is ready.</value></data>
+  <data name="ProcessShowResults.Content" xml:space="preserve"><value>Show results</value></data>
+  <data name="ProcessActionFailed" xml:space="preserve"><value>That did not work.</value></data>
+  <data name="ProcessStep" xml:space="preserve"><value>Step {0} of {1}: {2}</value></data>
+  <data name="ProcessIdle" xml:space="preserve"><value>Nothing is running.</value></data>
+  <data name="ProcessStopTitle" xml:space="preserve"><value>Stop the task?</value></data>
+  <data name="ProcessStopMessage" xml:space="preserve"><value>It stops at the next safe point, which can take until the current model or network call finishes. Finished steps are kept, so Retry continues from there.</value></data>
+  <data name="ProcessStopConfirm" xml:space="preserve"><value>Stop</value></data>
+  <data name="StepNumber" xml:space="preserve"><value>Step {0}</value></data>
+
   <!-- Settings page -->
   <data name="SettingsTitle.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsSave.Content" xml:space="preserve"><value>Save</value></data>

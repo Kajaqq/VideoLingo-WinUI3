@@ -160,6 +160,12 @@ def set_input(request: InputRequest):
         return {"accepted": True}
 
 
+@app.get("/plan")
+def plan(stage: Literal["transcribe", "subtitles", "dubbing", "all"] = "subtitles", dubbing: bool = False):
+    """The step labels that POST /run with the same stage and dubbing would run, in order."""
+    return {"steps": [label for label, _ in get_steps(stage, dubbing)]}
+
+
 @app.post("/run", status_code=202)
 def run(request: RunRequest):
     """Run or retry the shared pipeline. Parameters are saved to config.yaml."""
