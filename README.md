@@ -2,13 +2,16 @@
 
 <div align="center">
 
-This is a fork of the VideoLingo project focused on adding a standalone desktop UI and better OpenRouter support.
+This is a fork of the VideoLingo project focused on adding a native Windows UI and improving performance and OpenRouter support.
 
-The fork introduces a WinUI 3 app that connects to the running API server and allows for easier subtitle generation. 
+The fork introduces a WinUI 3 app that connects to the running FastAPI server and allows for easier subtitle generation without browser overhead. 
 
 Usage: 
 
-[TODO: Enter steps to use here]
+1. Download the zip file from [Releases](https://github.com/Kajaqq/VideoLingo-WinUI3/releases/latest)
+2. Install the [Windows App SDK Runtime](https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe) if you haven't already. 
+3. Unpack the zip file to a location you want the software to be.
+4. Run the .exe, it will automatically setup every dependency.
 
 Original Readme below
 
