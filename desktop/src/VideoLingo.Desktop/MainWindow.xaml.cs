@@ -20,6 +20,7 @@ public sealed partial class MainWindow : Window
     };
 
     private bool _closing;
+    private BackendState _shownState = (BackendState)(-1);
 
     private static AppServices Services => App.Services;
 
@@ -63,9 +64,16 @@ public sealed partial class MainWindow : Window
     private void UpdateBackendBar()
     {
         var backend = Services.Backend;
+        var entered = backend.State != _shownState;
+        _shownState = backend.State;
         BackendAction.Visibility = Visibility.Visible;
         switch (backend.State)
         {
+            case BackendState.Installing:
+                Show(InfoBarSeverity.Informational, Loc.Get("BackendInstalling"), Loc.Get("BackendInstallingMessage"), null);
+                if (entered)
+                    Navigate("Log");
+                break;
             case BackendState.Ready:
                 BackendBar.IsOpen = false;
                 return;
@@ -106,27 +114,12 @@ public sealed partial class MainWindow : Window
                 Navigate("Settings");
                 break;
             case BackendState.NotInstalled:
-                OpenInstallTerminal();
+                await Services.Backend.StartAsync(install: true);
                 break;
             default:
                 await Services.Backend.StartAsync();
                 break;
         }
-    }
-
-    /// <summary>The first install downloads several GB, so it runs in a terminal where the user sees its progress.</summary>
-    private void OpenInstallTerminal()
-    {
-        var repo = Services.Backend.Repo ?? Services.Settings.ResolveRepo();
-        if (repo is null)
-            return;
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-        {
-            FileName = "cmd.exe",
-            Arguments = "/k uv run start.py --install",
-            WorkingDirectory = repo,
-            UseShellExecute = true,
-        });
     }
 
     // ------------

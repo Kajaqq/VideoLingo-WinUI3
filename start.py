@@ -68,6 +68,20 @@ def installed_version(venv, name):
     return None
 
 
+def ensure_config():
+    """Create config.yaml from config.yaml.example on the first run; False when neither exists."""
+    config = ROOT / "config.yaml"
+    if config.is_file():
+        return True
+    example = ROOT / "config.yaml.example"
+    if not example.is_file():
+        print("ERROR: config.yaml and config.yaml.example are both missing.")
+        return False
+    shutil.copyfile(example, config)
+    print("Created config.yaml from config.yaml.example.")
+    return True
+
+
 def find_uv():
     """uv sets UV for the commands it runs; otherwise look on PATH."""
     uv = os.environ.get("UV")
@@ -117,8 +131,11 @@ def unsupported_platform():
 
 
 def uv_environment(venv):
+    """Environment for `uv sync`. `uv run start.py` sets VIRTUAL_ENV to uv's script environment;
+    uv would warn that it does not match the project environment, so drop it."""
     env = os.environ.copy()
     env["UV_PROJECT_ENVIRONMENT"] = str(venv)
+    env.pop("VIRTUAL_ENV", None)
     return env
 
 
@@ -168,6 +185,9 @@ def main(argv=None):
             print("ERROR: No VideoLingo environment found. Run uv run start.py to install it.")
             return 1
         status = 0
+        if not (ROOT / "config.yaml").is_file():
+            print("ERROR: config.yaml is missing. Run uv run start.py --install to create it.")
+            status = 1
         if uv:
             # Compares the environment with uv.lock; installs nothing.
             sync = subprocess.run([uv, "sync", "--check", *sync_options(args, venv)], cwd=ROOT,
@@ -185,6 +205,8 @@ def main(argv=None):
         return 1
     if not uv:
         print("ERROR: uv was not found. Install it (https://docs.astral.sh/uv/) and run: uv run start.py")
+        return 1
+    if not ensure_config():
         return 1
 
     sync = subprocess.run([uv, "sync", *sync_options(args, venv)], cwd=ROOT, env=uv_environment(venv))
