@@ -190,3 +190,8 @@ desktop/**/publish/
 desktop/.vs/
 *.user
 !desktop/**/app.manifest
+
+# ------------
+# Config files
+# ------------
+config.yaml

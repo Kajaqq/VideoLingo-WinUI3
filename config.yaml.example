@@ -7,14 +7,14 @@
 
 ## ======================== Basic Settings ======================== ##
 
-display_language: "zh-CN"
+display_language: "en-US"
 
 # API settings
 api:
-  key: 'YOUR_API_KEY'
-  base_url: 'https://api.openlux.ai/v1'
-  model: 'gpt-6-luna'
-  llm_support_json: false
+  key: ''
+  base_url: 'https://openrouter.ai/api'
+  model: 'deepseek/deepseek-v4.1-flash-1017'
+  llm_support_json: true
   # OpenRouter only (used when base_url is openrouter.ai; leave empty for OpenRouter's defaults)
   openrouter:
     # *Models tried in order when the model above fails or is unavailable, e.g. ['google/gemini-3-flash']
@@ -29,17 +29,17 @@ api:
 max_workers: 4
 
 # Language settings, written into the prompt, can be described in natural language
-target_language: '简体中文'
+target_language: 'English'
 
 # Whether to use Demucs for vocal separation before transcription
 demucs: false
 
 whisper:
   # Recognition language ISO 639-1, or "auto"
-  language: 'en'
-  detected_language: 'en'
+  language: 'auto'
+  detected_language: 'ja'
   # Recognition runtime: "local" (default), "elevenlabs" or "mai" (MAI-Transcribe-2).
-  runtime: 'local'
+  runtime: 'mai'
   # Local ASR backend: "qwen" (default: Qwen3-ASR + Qwen3-ForcedAligner-0.6B) or "whisperx".
   # whisperx is not installed by the installer. Install its packages yourself from
   # docs/pages/docs/whisperx-manual.en-US.md, then set backend to whisperx.
@@ -61,7 +61,7 @@ whisper:
   mai_api_key: ''
   mai_region: ''
   # MAI provider: "azure" (default for existing MAI users) or "openrouter".
-  mai_provider: 'azure'
+  mai_provider: 'openrouter'
   # OpenRouter API key for optional MAI-Transcribe-2 via OpenRouter.
   mai_openrouter_api_key: ''
 
@@ -70,7 +70,7 @@ burn_subtitles: true
 
 ## ======================== Advanced Settings ======================== ##
 # *🔬 h264_nvenc GPU acceleration for ffmpeg, make sure your GPU supports it
-ffmpeg_gpu: false
+ffmpeg_gpu: true
 
 # *Youtube settings
 youtube:
