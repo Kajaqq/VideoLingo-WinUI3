@@ -28,23 +28,18 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
-LEGACY_SHARED_VENV = Path.home() / ".venvs" / "videolingo"
-
 
 # ------------
 # Environment location
 # ------------
 
 def environment_dir():
-    """The folder uv syncs: UV_PROJECT_ENVIRONMENT, else .venv. A shared venv made by
-    older releases (~/.venvs/videolingo) keeps being used when there is no .venv."""
+    """The folder uv syncs: UV_PROJECT_ENVIRONMENT, else .venv."""
     configured = os.environ.get("UV_PROJECT_ENVIRONMENT")
     if configured:
         path = Path(configured).expanduser()
         return path if path.is_absolute() else ROOT / path
     local = ROOT / ".venv"
-    if not local.exists() and python_path(LEGACY_SHARED_VENV).is_file():
-        return LEGACY_SHARED_VENV
     return local
 
 

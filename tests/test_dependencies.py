@@ -147,16 +147,11 @@ def test_sync_options_keep_the_installed_choices(tmp_path, installed, argv, expe
 
 def test_environment_dir_follows_uv_project_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(start, 'ROOT', tmp_path)
-    monkeypatch.setattr(start, 'LEGACY_SHARED_VENV', tmp_path / 'shared')
     monkeypatch.setenv('UV_PROJECT_ENVIRONMENT', 'env')
     assert start.environment_dir() == tmp_path / 'env'
+    monkeypatch.setenv('UV_PROJECT_ENVIRONMENT', str(tmp_path / 'abs'))
+    assert start.environment_dir() == tmp_path / 'abs'
     monkeypatch.delenv('UV_PROJECT_ENVIRONMENT')
-    assert start.environment_dir() == tmp_path / '.venv'
-    python = start.python_path(tmp_path / 'shared')
-    python.parent.mkdir(parents=True)
-    python.write_text('')
-    assert start.environment_dir() == tmp_path / 'shared'  # older releases' shared venv
-    (tmp_path / '.venv').mkdir()
     assert start.environment_dir() == tmp_path / '.venv'
 
 
