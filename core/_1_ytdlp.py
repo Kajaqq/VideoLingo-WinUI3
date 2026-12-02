@@ -10,7 +10,7 @@ from core.utils import *
 OUTPUT_DIR = "output"
 INPUT_MANIFEST = "input_manifest.json"
 GENERATED_AUDIO_NAMES = {"dub.mp3", "normalized_dub.wav"}
-GENERATED_VIDEO_NAMES = {"output_sub.mp4", "output_dub.mp4"}
+GENERATED_VIDEO_NAMES = {"output_sub.mp4", "output_sub.mkv", "output_dub.mp4"}
 
 def sanitize_filename(filename):
     # Remove or replace illegal characters

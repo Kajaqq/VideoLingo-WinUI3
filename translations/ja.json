@@ -29,8 +29,6 @@
     "Input any language in natural language, as long as llm can understand": "LLMが理解できる限り、自然言語で任意の言語を入力してください",
     "Vocal separation enhance": "音声分離強化",
     "Vocal separation is unavailable in this installation": "この環境ではボーカル分離を利用できません",
-    "Burn-in Subtitles": "字幕を焼き付け",
-    "Whether to burn subtitles into the video, will increase processing time": "字幕を動画に焼き付けるかどうか、処理時間が増加します",
     "Video Resolution": "動画解像度",
     "Recommended for videos with loud background noise, but will increase processing time": "背景ノイズの大きい動画に推奨されますが、処理時間が増加します",
     "Dubbing Settings": "吹き替え設定",
@@ -186,7 +184,6 @@
     "Bilingual": "二言語",
     "Translation only": "訳文のみ",
     "Source only": "原文のみ",
-    "Which subtitles are burned into this video": "この動画に焼き込む字幕",
     "Azure MAI-Transcribe-2": "Azure MAI-Transcribe-2",
     "Local Qwen3-ASR runs best on an NVIDIA GPU or Apple Silicon (CPU works but is slow); cloud recognition requires a provider API key.": "ローカル Qwen3-ASR には NVIDIA GPU または Apple Silicon を推奨します（CPU は低速です）。クラウド認識にはプロバイダーの API キーが必要です。",
     "Azure Speech key": "Azure Speech キー",
@@ -208,5 +205,14 @@
     "Voice ID or the address of its page": "声の ID、またはそのページのアドレス",
     "Open a voice on fish.audio and copy the address of its page": "fish.audio で声を開き、そのページのアドレスをコピーしてください",
     "Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch.": "ローカル音声認識はまだインストールされていません。VideoLingo を再起動（uv run start.py）するとインストールされます（PyTorch を含み数 GB）。",
-    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "ボーカル分離はまだインストールされていません。VideoLingo を再起動（uv run start.py）するとインストールされます。"
+    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "ボーカル分離はまだインストールされていません。VideoLingo を再起動（uv run start.py）するとインストールされます。",
+    "Whether to make a video with the subtitles": "字幕付きの動画を作成するかどうか",
+    "Which subtitles go into this video": "この動画に入れる字幕",
+    "Subtitles in the video": "動画の字幕",
+    "Subtitle tracks in MP4 (no re-encoding)": "MP4 の字幕トラック（再エンコードなし）",
+    "Subtitle tracks in MKV (no re-encoding)": "MKV の字幕トラック（再エンコードなし）",
+    "Burn into the picture (re-encodes the video)": "映像に焼き付け（動画を再エンコード）",
+    "Subtitle tracks are copied into the video in seconds and can be switched in the player. Burning draws them into the picture with the style below and encodes the whole video again. The dubbed video is always an MP4.": "字幕トラックは数秒で動画にコピーされ、プレーヤーで切り替えられます。焼き付けは下のスタイルで字幕を映像に描画し、動画全体を再エンコードします。吹き替え動画は常に MP4 です。",
+    "The video with the subtitles is ready: `{path}`": "字幕付きの動画ができました：`{path}`",
+    "Make a subtitle video": "字幕付き動画を作成"
 }

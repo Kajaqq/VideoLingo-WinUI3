@@ -9,7 +9,8 @@ from rich.console import Console
 from core._1_ytdlp import find_video_files
 from core.utils import *
 from core.utils.models import *
-from core.utils.subtitle_style import get_subtitle_filter_candidates
+from core.utils.subtitle_style import get_subtitle_filter_candidates, get_video_output
+from core.utils.soft_subtitles import subtitle_tracks, subtitle_inputs, subtitle_outputs
 
 console = Console()
 
@@ -49,7 +50,10 @@ def merge_video_audio():
     VIDEO_FILE = find_video_files()
     background_file = _BACKGROUND_AUDIO_FILE
     
-    burn_subtitles = load_key("burn_subtitles")
+    with_subtitles = load_key("burn_subtitles")
+    # The dub is always an MP4: soft subtitles go in as MP4 tracks, burned ones are encoded into the picture
+    burn_subtitles = with_subtitles and get_video_output() == "burn"
+    soft_tracks = subtitle_tracks('dubbed', DUB_SRC_SUB_FILE, DUB_SUB_FILE) if with_subtitles and not burn_subtitles else []
 
     # Normalize dub audio
     normalized_dub_audio = 'output/normalized_dub.wav'
@@ -60,6 +64,8 @@ def merge_video_audio():
     if has_background:
         cmd.extend(['-i', background_file])
     cmd.extend(['-i', normalized_dub_audio])
+    first_subtitle_input = 3 if has_background else 2
+    cmd.extend(subtitle_inputs(soft_tracks))
 
     video_filters = [None]
     if burn_subtitles:
@@ -76,6 +82,8 @@ def merge_video_audio():
         video_filters = [f'[0:v]scale={TARGET_WIDTH}:{TARGET_HEIGHT}:force_original_aspect_ratio=decrease,'
                          f'pad={TARGET_WIDTH}:{TARGET_HEIGHT}:(ow-iw)/2:(oh-ih)/2,'
                          f'{subtitle_filter}[v]' for subtitle_filter in subtitle_filters]
+    elif soft_tracks:
+        rprint("[bold green]The subtitles are added as tracks: the video stream is copied, not encoded again.[/bold green]")
     else:
         rprint("[bold yellow]Subtitles are not burned in: the dubbed audio is merged into the original video.[/bold yellow]")
     audio_filter = None
@@ -87,7 +95,10 @@ def merge_video_audio():
     def with_filters(video_filter):
         filters = [graph for graph in (video_filter, audio_filter) if graph]
         full = cmd + (['-filter_complex', ';'.join(filters)] if filters else [])
-        return full + ['-map', '[v]' if burn_subtitles else '0:v:0', '-map', '[a]' if has_background else '1:a']
+        full += ['-map', '[v]' if burn_subtitles else '0:v:0', '-map', '[a]' if has_background else '1:a']
+        if soft_tracks:
+            full += subtitle_outputs(soft_tracks, first_subtitle_input, 'mp4')
+        return full
 
     encoder = []
     if load_key("ffmpeg_gpu"):

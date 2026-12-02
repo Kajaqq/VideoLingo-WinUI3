@@ -104,6 +104,7 @@ def test_final_video_merge_with_real_ffmpeg(tmp_path, monkeypatch, has_backgroun
     monkeypatch.setattr(merge, 'find_video_files', lambda: str(source))
     monkeypatch.setattr(merge, '_BACKGROUND_AUDIO_FILE', 'output/background.wav')
     monkeypatch.setattr(merge, 'load_key', {'burn_subtitles': True, 'ffmpeg_gpu': False}.__getitem__)
+    monkeypatch.setattr(merge, 'get_video_output', lambda: 'burn')
     monkeypatch.setattr(merge, 'check_cancel', lambda: None)
     monkeypatch.setattr(merge, 'get_subtitle_filter_candidates', lambda video, source, translation, width, height: [
         f"subtitles={translation}:force_style='FontSize=17,FontName=Arial'"])

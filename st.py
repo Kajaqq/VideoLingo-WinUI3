@@ -30,7 +30,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 st.set_page_config(page_title="VideoLingo", page_icon="docs/logo.svg")
 
-SUB_VIDEO = "output/output_sub.mp4"
+from core.utils.models import _SUB_VIDEO_FILES
 DUB_VIDEO = "output/output_dub.mp4"
 
 
@@ -232,7 +232,7 @@ def text_processing_section():
         text_done = os.path.exists(_TEXT_DONE_MARKER) or (
             os.path.exists("output/trans.srt")
             and os.path.exists("output/src.srt")
-            and (audio_only or os.path.exists(SUB_VIDEO))
+            and (audio_only or any(os.path.exists(path) for path in _SUB_VIDEO_FILES))
         )
 
         if runner.is_active or runner.is_done or not text_done:
@@ -259,8 +259,12 @@ def text_processing_section():
                     st.success(t("Source subtitles are ready. You can download them, or start processing subtitles to translate them."))
                     download_subtitle_zip_button(text=t("Download All Srt Files"))
         else:
-            if not audio_only and load_key("burn_subtitles") and os.path.exists(SUB_VIDEO):
-                st.video(SUB_VIDEO)
+            sub_video = next((path for path in _SUB_VIDEO_FILES if os.path.exists(path)), None)
+            if not audio_only and load_key("burn_subtitles") and sub_video:
+                if sub_video.endswith(".mp4"):
+                    st.video(sub_video)
+                else:  # browsers do not play Matroska
+                    st.info(t("The video with the subtitles is ready: `{path}`").replace("{path}", sub_video))
             download_subtitle_zip_button(text=t("Download All Srt Files"))
 
             if st.button(t("Archive to 'history'"), key="cleanup_in_text_processing"):

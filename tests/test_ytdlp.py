@@ -19,7 +19,7 @@ class FindVideoFilesTests(unittest.TestCase):
                     os.chdir(temp_dir)
                     output_dir = Path("output")
                     output_dir.mkdir()
-                    for filename in (input_name, "output_sub.mp4", "output_dub.mp4"):
+                    for filename in (input_name, "output_sub.mp4", "output_sub.mkv", "output_dub.mp4"):
                         (output_dir / filename).touch()
 
                     result = _1_ytdlp.find_video_files()
@@ -46,7 +46,7 @@ class FindVideoFilesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "found 2"):
                 _1_ytdlp.find_video_files(temp_dir)
 
-    @patch.object(_1_ytdlp, "load_key", return_value=["mp4"])
+    @patch.object(_1_ytdlp, "load_key", return_value=["mp4", "mkv"])
     def test_generated_videos_are_not_treated_as_inputs(self, _):
         with tempfile.TemporaryDirectory() as temp_dir:
             previous_cwd = os.getcwd()
@@ -55,6 +55,7 @@ class FindVideoFilesTests(unittest.TestCase):
                 output_dir = Path("output")
                 output_dir.mkdir()
                 (output_dir / "output_sub.mp4").touch()
+                (output_dir / "output_sub.mkv").touch()
                 (output_dir / "output_dub.mp4").touch()
 
                 with self.assertRaisesRegex(ValueError, "found 0"):

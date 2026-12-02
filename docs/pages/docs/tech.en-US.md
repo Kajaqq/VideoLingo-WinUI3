@@ -46,7 +46,7 @@ The following outlines the core technical modules and workflows:
 
 *   `core/_5_split_sub.py`: Splits long translated subtitles into shorter segments suitable for display, using weighted length calculations and GPT-based alignment with source subtitles. Leverages prompts defined in `core/prompts.py`.
 *   `core/_6_gen_sub.py`: Generates the final SRT subtitle files. Aligns translated text with source timestamps, cleans text, formats timestamps, handles small gaps, and generates various SRT output formats (source, translated, combined) for display and audio dubbing.
-*   `core/_7_sub_into_vid.py`: Merges ("burns") the generated SRT subtitles (source and translated) directly into the video file using `ffmpeg`, with customizable styling and GPU acceleration support. If burning is disabled, creates a placeholder video.
+*   `core/_7_sub_into_vid.py`: Puts the generated SRT subtitles (source and translated) into the video with `ffmpeg`. By default they are muxed as switchable subtitle tracks into an MP4 or MKV (`subtitle.video_output: mp4` or `mkv`) without re-encoding the video; with `burn` they are burned into the picture with customizable styling and GPU acceleration support. If the subtitle video is turned off, creates a placeholder video.
 
 **6. Audio Dubbing Module (`core`, `core/tts_backend`):**
 

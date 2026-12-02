@@ -226,10 +226,15 @@
   <data name="SettingsMaxLength.Description" xml:space="preserve"><value>As drawn: a Latin letter is about 1, 80 fills one row of a landscape video.</value></data>
   <data name="SettingsLengthDefaults.Header" xml:space="preserve"><value>Subtitle length defaults</value></data>
   <data name="SettingsRestoreDefaults.Content" xml:space="preserve"><value>Restore 20 / 80</value></data>
-  <data name="SettingsBurn.Header" xml:space="preserve"><value>Burn subtitles into the video</value></data>
-  <data name="SettingsBurn.Description" xml:space="preserve"><value>Makes output_sub.mp4; takes longer. Subtitle files are always made.</value></data>
-  <data name="SettingsBurnOptions.Header" xml:space="preserve"><value>Burned subtitles</value></data>
-  <data name="SettingsBurnOptions.Description" xml:space="preserve"><value>Which lines to burn in, and how they look.</value></data>
+  <data name="SettingsBurn.Header" xml:space="preserve"><value>Make a subtitle video</value></data>
+  <data name="SettingsBurn.Description" xml:space="preserve"><value>Makes output_sub.mp4 or output_sub.mkv. Subtitle files are always made.</value></data>
+  <data name="SettingsBurnOptions.Header" xml:space="preserve"><value>Subtitles in the video</value></data>
+  <data name="SettingsBurnOptions.Description" xml:space="preserve"><value>How they go in, which lines, and how burned ones look.</value></data>
+  <data name="SettingsVideoOutput.Header" xml:space="preserve"><value>Format</value></data>
+  <data name="SettingsVideoOutput.Description" xml:space="preserve"><value>Subtitle tracks are copied in within seconds and switched in the player. Burning draws them into the picture and encodes the whole video again. The dubbed video is always an MP4.</value></data>
+  <data name="VideoOutput_mp4" xml:space="preserve"><value>Subtitle tracks in MP4 (no re-encoding)</value></data>
+  <data name="VideoOutput_mkv" xml:space="preserve"><value>Subtitle tracks in MKV (no re-encoding)</value></data>
+  <data name="VideoOutput_burn" xml:space="preserve"><value>Burn into the picture (re-encodes)</value></data>
   <data name="SettingsBurnMode.Header" xml:space="preserve"><value>Lines in the video</value></data>
   <data name="BurnMode_bilingual" xml:space="preserve"><value>Bilingual</value></data>
   <data name="BurnMode_translation" xml:space="preserve"><value>Translation only</value></data>

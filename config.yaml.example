@@ -65,7 +65,7 @@ whisper:
   # OpenRouter API key for optional MAI-Transcribe-2 via OpenRouter.
   mai_openrouter_api_key: ''
 
-# Whether to burn subtitles into the video
+# Whether to make a video with the subtitles (output/output_sub.mp4 or .mkv); how they go in is subtitle.video_output
 burn_subtitles: true
 
 ## ======================== Advanced Settings ======================== ##
@@ -89,6 +89,12 @@ subtitle:
   # *Subtitles burned into the subtitle video and into the dubbed video [bilingual, translation, source]
   sub_video_subtitles: 'bilingual'
   dub_video_subtitles: 'translation'
+  # How the subtitles go into the videos:
+  #   mp4  - subtitle tracks in an MP4, the video is copied as it is (fast, no quality loss)
+  #   mkv  - subtitle tracks in an MKV, the video is copied as it is (holds any video and audio codec)
+  #   burn - burned into the picture with the style below; the video is encoded again (slow)
+  # The dubbed video is always an MP4 (soft tracks for mp4 and mkv). Soft tracks are switched on in the player.
+  video_output: 'mp4'
   # *Style of the burned-in subtitles. Colors are &HBBGGRR, &HAABBGGRR (AA is the transparency) or #RRGGBB.
   # *An empty font_name uses the built-in typesetting: a font and size for each language, fetched into fonts/;
   # *font_size then scales it (15 and 17 are its own sizes) and margin_v is not used. A font name sets every language in that font

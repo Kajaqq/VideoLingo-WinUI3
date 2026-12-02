@@ -182,6 +182,7 @@ def _burn(monkeypatch, candidates=None):
     monkeypatch.setattr(_1_ytdlp, "is_audio_only_input", lambda: False)
     monkeypatch.setattr(merge, "find_video_files", lambda: "output/source.mp4")
     monkeypatch.setattr(merge, "load_key", {"burn_subtitles": True, "ffmpeg_gpu": False}.__getitem__)
+    monkeypatch.setattr(merge, "get_video_output", lambda: "burn")
     monkeypatch.setattr(merge, "check_cancel", lambda: None)
     if candidates is not None:
         monkeypatch.setattr(merge, "get_subtitle_filter_candidates", lambda *args: candidates)

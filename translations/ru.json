@@ -29,8 +29,6 @@
     "Input any language in natural language, as long as llm can understand": "Введите любой язык на естественном языке, главное чтобы LLM мог понять",
     "Vocal separation enhance": "Улучшение отделения голоса",
     "Vocal separation is unavailable in this installation": "Разделение вокала недоступно в этой установке",
-    "Burn-in Subtitles": "Встроить субтитры",
-    "Whether to burn subtitles into the video, will increase processing time": "Встраивать ли субтитры в видео, это увеличит время обработки",
     "Video Resolution": "Разрешение видео",
     "Recommended for videos with loud background noise, but will increase processing time": "Рекомендуется для видео с громким фоновым шумом, но увеличит время обработки",
     "Dubbing Settings": "Настройки дубляжа",
@@ -186,7 +184,6 @@
     "Bilingual": "Двуязычные",
     "Translation only": "Только перевод",
     "Source only": "Только оригинал",
-    "Which subtitles are burned into this video": "Какие субтитры вшиваются в это видео",
     "Azure MAI-Transcribe-2": "Azure MAI-Transcribe-2",
     "Local Qwen3-ASR runs best on an NVIDIA GPU or Apple Silicon (CPU works but is slow); cloud recognition requires a provider API key.": "Локальный Qwen3-ASR лучше работает с GPU NVIDIA или Apple Silicon (на CPU медленно); для облачного распознавания нужен API-ключ провайдера.",
     "Azure Speech key": "Ключ Azure Speech",
@@ -208,5 +205,14 @@
     "Voice ID or the address of its page": "ID голоса или адрес его страницы",
     "Open a voice on fish.audio and copy the address of its page": "Откройте голос на fish.audio и скопируйте адрес его страницы",
     "Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch.": "Локальное распознавание речи ещё не установлено. Перезапустите VideoLingo (uv run start.py), чтобы установить его: несколько ГБ вместе с PyTorch.",
-    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "Разделение вокала ещё не установлено. Перезапустите VideoLingo (uv run start.py), чтобы установить его."
+    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "Разделение вокала ещё не установлено. Перезапустите VideoLingo (uv run start.py), чтобы установить его.",
+    "Whether to make a video with the subtitles": "Создавать ли видео с субтитрами",
+    "Which subtitles go into this video": "Какие субтитры будут в этом видео",
+    "Subtitles in the video": "Субтитры в видео",
+    "Subtitle tracks in MP4 (no re-encoding)": "Дорожки субтитров в MP4 (без перекодирования)",
+    "Subtitle tracks in MKV (no re-encoding)": "Дорожки субтитров в MKV (без перекодирования)",
+    "Burn into the picture (re-encodes the video)": "Вшить в изображение (видео перекодируется)",
+    "Subtitle tracks are copied into the video in seconds and can be switched in the player. Burning draws them into the picture with the style below and encodes the whole video again. The dubbed video is always an MP4.": "Дорожки субтитров копируются в видео за секунды и переключаются в плеере. Вшивание рисует субтитры на изображении в стиле ниже и перекодирует всё видео. Дублированное видео всегда в MP4.",
+    "The video with the subtitles is ready: `{path}`": "Видео с субтитрами готово: `{path}`",
+    "Make a subtitle video": "Создать видео с субтитрами"
 }
