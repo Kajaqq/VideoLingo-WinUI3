@@ -23,6 +23,10 @@ public partial class App : Application
         Window = new MainWindow();
         Services.Attach(Window.DispatcherQueue);
         Window.Activate();
-        _ = Services.Backend.StartAsync();
+        // The wizard starts the backend when it closes; --setup opens it again
+        if (!Services.Settings.SetupCompleted || Environment.GetCommandLineArgs().Contains("--setup", StringComparer.OrdinalIgnoreCase))
+            Window.ShowSetup();
+        else
+            _ = Services.Backend.StartAsync();
     }
 }

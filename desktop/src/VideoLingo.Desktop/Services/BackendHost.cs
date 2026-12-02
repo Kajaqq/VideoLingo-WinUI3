@@ -43,7 +43,9 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
 
     /// <param name="install">Install the environment when the check fails (not when uv itself is missing);
     /// otherwise the state becomes NotInstalled and the user starts the install from the banner.</param>
-    public async Task StartAsync(bool install = false)
+    /// <param name="installArguments">uv arguments of an install that always runs first (the setup wizard's
+    /// `run start.py --install` with extras), also when the environment already passes the check.</param>
+    public async Task StartAsync(bool install = false, string? installArguments = null)
     {
         await StopAsync();
         var generation = ++_generation;
@@ -65,10 +67,11 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         }
         else
         {
-            var check = await CheckEnvironmentAsync(Repo);
-            if (check is { UvMissing: false } && install && generation == _generation)
+            var forced = installArguments is not null && SetupService.FindUv() is not null;
+            var check = forced ? null : await CheckEnvironmentAsync(Repo);
+            if ((forced || (check is { UvMissing: false } && install)) && generation == _generation)
             {
-                var failed = await InstallAsync(Repo);
+                var failed = await InstallAsync(Repo, installArguments ?? "run start.py --install");
                 if (generation != _generation)
                     return; // stopped or restarted meanwhile
                 if (failed is not null)
@@ -86,7 +89,7 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
                 Set(BackendState.NotInstalled, check.Message);
                 return;
             }
-            start = new ProcessStartInfo("uv", "run start.py --api --port 0");
+            start = new ProcessStartInfo(SetupService.UvCommand, "run start.py --api --port 0");
         }
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
@@ -242,17 +245,21 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
         start.StandardErrorEncoding = Encoding.UTF8;
         start.Environment["PYTHONUNBUFFERED"] = "1";
         start.Environment["PYTHONIOENCODING"] = "utf-8";
+        // uv installed while the app runs is not on the app's PATH yet; start.py looks for it there
+        if (Path.GetDirectoryName(start.FileName) is { Length: > 0 } uvFolder && Path.IsPathRooted(start.FileName)
+            && Path.GetFileNameWithoutExtension(start.FileName).Equals("uv", StringComparison.OrdinalIgnoreCase))
+            start.Environment["PATH"] = uvFolder + Path.PathSeparator + start.Environment["PATH"];
     }
 
     private sealed record CheckFailure(string Message, bool UvMissing = false);
 
     /// <summary>
-    /// `uv run start.py --install` (uv sync, FFmpeg, config.yaml from the example) as a hidden child in its
+    /// `uv run start.py --install [extras]` (uv sync, FFmpeg, config.yaml from the example) as a hidden child in its
     /// own kill-on-close job, streaming to the Log page: null when it succeeded, otherwise why not.
     /// </summary>
-    private async Task<string?> InstallAsync(string repo)
+    private async Task<string?> InstallAsync(string repo, string arguments)
     {
-        var start = new ProcessStartInfo("uv", "run start.py --install");
+        var start = new ProcessStartInfo(SetupService.UvCommand, arguments);
         Configure(start, repo);
         Set(BackendState.Installing, null);
         log.Add($"[app] Installing VideoLingo's environment in {repo}: {start.FileName} {start.Arguments}");
@@ -287,7 +294,7 @@ public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : O
     /// <summary>`uv run start.py --check`: null when the environment is installed, otherwise why not.</summary>
     private async Task<CheckFailure?> CheckEnvironmentAsync(string repo)
     {
-        var start = new ProcessStartInfo("uv", "run start.py --check");
+        var start = new ProcessStartInfo(SetupService.UvCommand, "run start.py --check");
         Configure(start, repo);
         try
         {

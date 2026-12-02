@@ -308,4 +308,63 @@
   <data name="ModelNoJson" xml:space="preserve"><value>no JSON mode</value></data>
   <data name="CreditsRemaining" xml:space="preserve"><value>Remaining credit: {0} (used {1}).</value></data>
   <data name="CreditsUsed" xml:space="preserve"><value>Used {0}; this key has no credit limit.</value></data>
+
+  <!-- Setup wizard -->
+  <data name="SettingsSetup.Header" xml:space="preserve"><value>Setup wizard</value></data>
+  <data name="SettingsSetup.Description" xml:space="preserve"><value>Checks uv and the GPU and installs optional local features (local speech recognition, WhisperX, Demucs). Stops the backend while it installs.</value></data>
+  <data name="SettingsSetupButton.Content" xml:space="preserve"><value>Run setup</value></data>
+  <data name="SetupStepCounter" xml:space="preserve"><value>Step {0} of {1}</value></data>
+  <data name="SetupEnvironmentTitle" xml:space="preserve"><value>Welcome to VideoLingo</value></data>
+  <data name="SetupEnvironmentIntro.Text" xml:space="preserve"><value>Let's check your computer before the first start. VideoLingo runs a Python backend that uv installs and keeps up to date.</value></data>
+  <data name="SetupChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="SetupRepoTitle.Text" xml:space="preserve"><value>VideoLingo folder</value></data>
+  <data name="SetupRepoMissing" xml:space="preserve"><value>Not found. Choose the folder that has start.py and api.py.</value></data>
+  <data name="SetupRepoBrowse.Content" xml:space="preserve"><value>Browse…</value></data>
+  <data name="SetupUvTitle.Text" xml:space="preserve"><value>uv package manager</value></data>
+  <data name="SetupUvFound" xml:space="preserve"><value>uv {0} — {1}</value></data>
+  <data name="SetupUvMissing" xml:space="preserve"><value>Not installed. VideoLingo needs uv to install Python and its packages. Install runs Astral's installer: {0}</value></data>
+  <data name="SetupUvInstall.Content" xml:space="preserve"><value>Install uv</value></data>
+  <data name="SetupUvInstalling" xml:space="preserve"><value>Installing uv…</value></data>
+  <data name="SetupUvFailed" xml:space="preserve"><value>uv could not be installed.</value></data>
+  <data name="SetupGpuTitle.Text" xml:space="preserve"><value>Graphics card</value></data>
+  <data name="SetupGpuNone" xml:space="preserve"><value>No NVIDIA graphics card with CUDA support was found.</value></data>
+  <data name="SetupGpuTooOld" xml:space="preserve"><value>{0} (compute capability {1}) is too old for CUDA in PyTorch; {2} or newer is needed.</value></data>
+  <data name="SetupGpuCuda" xml:space="preserve"><value>{0} — CUDA {1} ready (driver {2})</value></data>
+  <data name="SetupFeaturesTitle" xml:space="preserve"><value>Optional features</value></data>
+  <data name="SetupFeaturesIntro.Text" xml:space="preserve"><value>By default, speech recognition and translation use online APIs, and nothing large is installed. These local features run on your computer instead. Each adds PyTorch and downloads several GB.</value></data>
+  <data name="SetupLocalAsrTitle.Text" xml:space="preserve"><value>Local speech recognition</value></data>
+  <data name="SetupLocalAsrDetail.Text" xml:space="preserve"><value>Qwen3-ASR with word timestamps, no recognition API needed. Models download on first use.</value></data>
+  <data name="SetupWhisperXTitle.Text" xml:space="preserve"><value>WhisperX</value></data>
+  <data name="SetupWhisperXDetail.Text" xml:space="preserve"><value>An alternative local recognition backend. Includes local speech recognition.</value></data>
+  <data name="SetupDemucsTitle.Text" xml:space="preserve"><value>Demucs vocal separation</value></data>
+  <data name="SetupDemucsDetail.Text" xml:space="preserve"><value>Separates speech from music and noise before recognition, for more accurate results.</value></data>
+  <data name="SetupCudaSwitch.Header" xml:space="preserve"><value>GPU acceleration (CUDA)</value></data>
+  <data name="SetupCudaOn" xml:space="preserve"><value>PyTorch with CUDA {0}</value></data>
+  <data name="SetupCudaSwitch.OffContent" xml:space="preserve"><value>PyTorch for the CPU</value></data>
+  <data name="SetupNoCudaTitle" xml:space="preserve"><value>No GPU acceleration</value></data>
+  <data name="SetupNoCudaMessage" xml:space="preserve"><value>This computer has no CUDA-compatible NVIDIA GPU (Maxwell or newer), so local speech recognition, WhisperX and Demucs run on the CPU. That can be much slower. Online recognition is not affected.</value></data>
+  <data name="SetupDriverTitle" xml:space="preserve"><value>Update your NVIDIA driver</value></data>
+  <data name="SetupDriverMessage" xml:space="preserve"><value>Driver {0} is installed; CUDA {1} needs {2} or newer. Update it before you use local features on the GPU.</value></data>
+  <data name="SetupCudaTitle" xml:space="preserve"><value>GPU acceleration available</value></data>
+  <data name="SetupCudaMessage" xml:space="preserve"><value>Local features will run on {0} with CUDA.</value></data>
+  <data name="SetupCudaLegacyMessage" xml:space="preserve"><value>Local features will run on {0} with the CUDA 12.6 build of PyTorch, which still supports this older GPU.</value></data>
+  <data name="SetupCustomPythonTitle" xml:space="preserve"><value>A Python is set in Settings</value></data>
+  <data name="SetupCustomPythonMessage" xml:space="preserve"><value>The app runs that Python directly and installs nothing. Install optional features into its environment yourself.</value></data>
+  <data name="SetupInstallTitle" xml:space="preserve"><value>Installing</value></data>
+  <data name="SetupInstallingBase" xml:space="preserve"><value>Installing VideoLingo's Python environment and FFmpeg, then starting the backend. This takes a few minutes.</value></data>
+  <data name="SetupInstallingExtras" xml:space="preserve"><value>Installing VideoLingo with the chosen local features, then starting the backend. PyTorch and the models are large, so this can take a while.</value></data>
+  <data name="SetupInstallFailedText" xml:space="preserve"><value>The installation did not finish. Check the output below and your connection, then try again.</value></data>
+  <data name="SetupInstallFailed" xml:space="preserve"><value>Installation failed</value></data>
+  <data name="SetupDoneTitle" xml:space="preserve"><value>All set</value></data>
+  <data name="SetupDoneText.Text" xml:space="preserve"><value>VideoLingo is installed and its backend is running.</value></data>
+  <data name="SetupDoneLocalAsr" xml:space="preserve"><value>To use local speech recognition, set Recognition to Local in Settings.</value></data>
+  <data name="SetupDoneWhisperX" xml:space="preserve"><value>To use WhisperX, set Recognition to Local and Local model to WhisperX in Settings.</value></data>
+  <data name="SetupDoneDemucs" xml:space="preserve"><value>To use Demucs, turn on vocal separation in Settings.</value></data>
+  <data name="SetupDoneRerun" xml:space="preserve"><value>You can run this setup again from Settings.</value></data>
+  <data name="SetupSkip.Content" xml:space="preserve"><value>Skip setup</value></data>
+  <data name="SetupBack.Content" xml:space="preserve"><value>Back</value></data>
+  <data name="SetupNext" xml:space="preserve"><value>Next</value></data>
+  <data name="SetupInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="SetupRetry" xml:space="preserve"><value>Try again</value></data>
+  <data name="SetupGetStarted" xml:space="preserve"><value>Get started</value></data>
 </root>

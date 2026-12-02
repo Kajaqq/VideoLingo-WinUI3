@@ -215,6 +215,10 @@
                 <toolkit:SettingsCard x:Uid="SettingsRestartBackend">
                     <Button x:Uid="SettingsRestartBackendButton" Click="RestartBackend_Click" />
                 </toolkit:SettingsCard>
+                <toolkit:SettingsCard x:Uid="SettingsSetup">
+                    <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE895;" /></toolkit:SettingsCard.HeaderIcon>
+                    <Button x:Uid="SettingsSetupButton" Click="Setup_Click" />
+                </toolkit:SettingsCard>
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -55,6 +55,32 @@ It publishes with the `win-x64-aot` profile and writes `dist/VideoLingo-win-x64-
 app needs the Windows App SDK runtime installed; the backend's environment is installed on first
 start.
 
+## First-start setup
+
+On the first start the app opens a setup wizard over its blurred window before it starts the backend
+(`Controls/SetupWizard.xaml`, `Services/SetupService.cs`):
+
+1. **Your system:** finds the VideoLingo folder (with a folder picker when it is missing), finds `uv`
+   on PATH, in the user and machine PATH from the registry, or in `%USERPROFILE%\.local\bin`,
+   `%USERPROFILE%\.cargo\bin` and the winget links folder. When uv is missing, **Install uv** runs
+   Astral's installer (`irm https://astral.sh/uv/install.ps1 | iex`) in a hidden PowerShell, with its
+   output on the Log page. It also reads the NVIDIA GPU with
+   `nvidia-smi --query-gpu=name,compute_cap,driver_version`.
+2. **Optional features:** local speech recognition (`--local-asr`), WhisperX (`--whisperx`, which includes
+   local ASR) and Demucs (`--demucs`). The PyTorch build follows the GPU's compute capability:
+   `--torch cu128` for 7.0 (Volta) and newer, `--torch cu126` for 5.0 to 6.x (Maxwell and Pascal, which
+   PyTorch 2.8's cu128 wheels dropped), and `--torch cpu` without a usable NVIDIA GPU, with a warning that
+   local recognition runs on the CPU and can be much slower. A driver older than CUDA's minimum (570.65
+   for 12.8, 560.76 for 12.6) gets an update hint. Any NVIDIA GPU can still switch CUDA on.
+3. **Installing:** `uv run start.py --install [extras] --torch cu128|cu126|cpu` through `BackendHost`, which always
+   runs it here (also when the environment already passes the check) and then starts the backend. The
+   output is shown in the wizard.
+4. **Done:** says which settings switch the installed features on. The wizard never writes `config.yaml`.
+
+Finishing or **Skip setup** sets `SetupCompleted` in the app settings; until then the wizard opens on
+every start. Run it again from Settings → Setup wizard, or start the app with `--setup`. With a custom
+Python (`VIDEOLINGO_PYTHON` or the Python setting) the wizard installs nothing and just starts it.
+
 ## How the app finds and runs the backend
 
 - **Repository:** the folder set under Settings → Backend. When none is set, the app looks for

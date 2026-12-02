@@ -12,6 +12,9 @@ public sealed class AppSettings
     /// <summary>Optional: a Python 3.12 with VideoLingo installed; runs api.py directly instead of uv run start.py.</summary>
     public string? PythonPath { get; set; }
 
+    /// <summary>The first-start setup wizard finished or was skipped; until then it opens on every start.</summary>
+    public bool SetupCompleted { get; set; }
+
     private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoLingo.Desktop");
     private static string FilePath => Path.Combine(Folder, "settings.json");
 

@@ -533,4 +533,6 @@ public sealed partial class SettingsPage : Page
         _doc.Revert();
         await Services.Backend.StartAsync();
     }
+
+    private void Setup_Click(object sender, RoutedEventArgs e) => App.Window?.ShowSetup();
 }

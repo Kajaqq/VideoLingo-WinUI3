@@ -50,6 +50,34 @@ public sealed partial class MainWindow : Window
             Nav.SelectedItem = item;
     }
 
+    // ------------
+    // setup wizard
+    // ------------
+
+    /// <summary>Open the setup wizard over the blurred window; the backend is started when it closes.</summary>
+    public async void ShowSetup()
+    {
+        if (Wizard.Visibility == Visibility.Visible)
+            return;
+        Nav.IsEnabled = false;
+        Wizard.Visibility = Visibility.Visible;
+        await Wizard.OpenAsync();
+    }
+
+    private void Wizard_Closed(bool completed)
+    {
+        Wizard.Visibility = Visibility.Collapsed;
+        Nav.IsEnabled = true;
+        if (completed)
+        {
+            Services.Settings.SetupCompleted = true;
+            Services.Settings.Save();
+        }
+        Navigate("Project");
+        if (Services.Backend.State is BackendState.Stopped)
+            _ = Services.Backend.StartAsync();
+    }
+
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         var tag = args.IsSettingsSelected ? "Settings" : (args.SelectedItem as NavigationViewItem)?.Tag as string;
