@@ -36,6 +36,13 @@ _TEXT_DONE_MARKER = "output/.subtitle_done"
 _AUDIO_DONE_MARKER = "output/.dubbing_done"
 
 # ------------------------------------------
+# The subtitle video: an MP4 (burned or soft subtitles) or an MKV (soft subtitles)
+# ------------------------------------------
+_SUB_VIDEO_MP4 = "output/output_sub.mp4"
+_SUB_VIDEO_MKV = "output/output_sub.mkv"
+_SUB_VIDEO_FILES = (_SUB_VIDEO_MP4, _SUB_VIDEO_MKV)
+
+# ------------------------------------------
 # 导出
 # ------------------------------------------
 
@@ -60,4 +67,7 @@ __all__ = [
     "_AUDIO_TMP_DIR",
     "_TEXT_DONE_MARKER",
     "_AUDIO_DONE_MARKER",
+    "_SUB_VIDEO_MP4",
+    "_SUB_VIDEO_MKV",
+    "_SUB_VIDEO_FILES",
 ]

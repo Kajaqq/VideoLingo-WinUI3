@@ -46,13 +46,14 @@ def recognition_languages(configured=None):
 
 def enum_settings():
     """Settings with a fixed set of values: dotted key -> allowed values."""
-    from core.utils.subtitle_style import BURN_MODES
+    from core.utils.subtitle_style import BURN_MODES, VIDEO_OUTPUTS, VIDEO_OUTPUT_KEY
     return {
         "whisper.runtime": ASR_RUNTIMES,
         "whisper.backend": LOCAL_BACKENDS,
         "whisper.mai_provider": MAI_PROVIDERS,
         "subtitle.sub_video_subtitles": BURN_MODES,
         "subtitle.dub_video_subtitles": BURN_MODES,
+        VIDEO_OUTPUT_KEY: VIDEO_OUTPUTS,
         "ytb_resolution": YTB_RESOLUTIONS,
         "api.openrouter.sort": OPENROUTER_SORTS,
         "api.openrouter.reasoning_effort": OPENROUTER_EFFORTS,

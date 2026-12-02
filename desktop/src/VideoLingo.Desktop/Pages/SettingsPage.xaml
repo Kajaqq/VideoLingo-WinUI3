@@ -161,10 +161,13 @@
                     </toolkit:SettingsCard>
                     <toolkit:SettingsExpander x:Name="BurnOptions" x:Uid="SettingsBurnOptions">
                         <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard x:Uid="SettingsVideoOutput">
+                                <ComboBox x:Name="VideoOutput" Width="300" ItemTemplate="{StaticResource ChoiceTemplate}" SelectionChanged="Choice_Changed" Tag="subtitle.video_output" />
+                            </toolkit:SettingsCard>
                             <toolkit:SettingsCard x:Uid="SettingsBurnMode">
                                 <ComboBox x:Name="BurnMode" Width="220" ItemTemplate="{StaticResource ChoiceTemplate}" SelectionChanged="Choice_Changed" Tag="subtitle.sub_video_subtitles" />
                             </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SettingsSourceStyle">
+                            <toolkit:SettingsCard x:Name="SourceStyleCard" x:Uid="SettingsSourceStyle">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBox x:Name="SourceFont" x:Uid="SettingsFontName" Width="180" TextChanged="Text_Changed" Tag="subtitle.style.source.font_name" />
                                     <NumberBox x:Name="SourceSize" Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact" Width="110" ValueChanged="Number_Changed" Tag="subtitle.style.source.font_size" />
@@ -178,7 +181,7 @@
                                     </DropDownButton>
                                 </StackPanel>
                             </toolkit:SettingsCard>
-                            <toolkit:SettingsCard x:Uid="SettingsTranslationStyleCard">
+                            <toolkit:SettingsCard x:Name="TranslationStyleCard" x:Uid="SettingsTranslationStyleCard">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBox x:Name="TranslationFont" x:Uid="SettingsFontName" Width="180" TextChanged="Text_Changed" Tag="subtitle.style.translation.font_name" />
                                     <NumberBox x:Name="TranslationSize" Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact" Width="110" ValueChanged="Number_Changed" Tag="subtitle.style.translation.font_size" />

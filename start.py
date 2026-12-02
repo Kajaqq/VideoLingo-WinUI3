@@ -1,5 +1,5 @@
 # /// script
-# requires-python = "==3.12.*"
+# requires-python = ">=3.12,<3.15"
 # dependencies = ["ruamel.yaml>=0.19.1,<0.20"]
 # ///
 """Sync VideoLingo's environment with uv, then start the web UI or the local API.
@@ -21,7 +21,8 @@ The base install has no PyTorch. Local ASR and Demucs are also added when config
 them (whisper.runtime "local", demucs true), so switching to them in the app installs them on
 the next start.
 
-The environment is `.venv`, or the folder in UV_PROJECT_ENVIRONMENT.
+The environment is `.venv`, or the folder in UV_PROJECT_ENVIRONMENT. It uses Python 3.14
+(.python-version), except on Intel Macs, which stay on 3.12. uv 0.11.25 or later is required.
 """
 
 from __future__ import annotations
@@ -57,7 +58,8 @@ def python_path(venv):
 def site_packages(venv):
     if os.name == "nt":
         return venv / "Lib" / "site-packages"
-    return venv / "lib" / "python3.12" / "site-packages"
+    found = sorted((venv / "lib").glob("python3.*/site-packages"))
+    return found[-1] if found else venv / "lib" / f"python{python_request()}" / "site-packages"
 
 
 def installed_version(venv, name):
@@ -152,6 +154,14 @@ def sync_options(args, venv, config=None):
     return options
 
 
+def python_request():
+    """Python version for the environment. Intel Macs stay on 3.12: NumPy 1.26 and PyTorch 2.2.2,
+    the last builds for them, have no newer wheels."""
+    if platform.system() == "Darwin" and platform.machine() == "x86_64":
+        return "3.12"
+    return "3.14"
+
+
 def unsupported_platform(local_asr=True):
     """Explain why the selected stack cannot install here, before uv fails on missing wheels."""
     if platform.system() != "Darwin" or platform.machine() == "x86_64":
@@ -232,7 +242,7 @@ def main(argv=None):
             status = 1
         if uv:
             # Compares the environment with uv.lock; installs nothing.
-            sync = subprocess.run([uv, "sync", "--check", *sync_options(args, venv)], cwd=ROOT,
+            sync = subprocess.run([uv, "sync", "--check", *sync_options(args, venv), "--python", python_request()], cwd=ROOT,
                                   env=uv_environment(venv), capture_output=True, text=True)
             if sync.returncode:
                 print("ERROR: The environment does not match uv.lock. Run uv run start.py to update it.")
@@ -255,7 +265,8 @@ def main(argv=None):
         print(f"ERROR: {reason}")
         return 1
 
-    sync = subprocess.run([uv, "sync", *options], cwd=ROOT, env=uv_environment(venv))
+    # An environment on another Python version (say 3.12 before the move to 3.14) is rebuilt.
+    sync = subprocess.run([uv, "sync", *options, "--python", python_request()], cwd=ROOT, env=uv_environment(venv))
     if sync.returncode:
         print("ERROR: uv sync failed. Check the messages above and your connection, then run uv run start.py again.")
         return sync.returncode

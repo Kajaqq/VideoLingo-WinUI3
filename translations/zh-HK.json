@@ -29,8 +29,6 @@
     "Input any language in natural language, as long as llm can understand": "用自然語言輸入任何語言,只要LLM能理解即可",
     "Vocal separation enhance": "人聲分離增強",
     "Vocal separation is unavailable in this installation": "目前安裝不支援人聲分離",
-    "Burn-in Subtitles": "燒錄字幕",
-    "Whether to burn subtitles into the video, will increase processing time": "是否將字幕燒錄到影片中，會增加處理時間",
     "Video Resolution": "影片解析度",
     "Recommended for videos with loud background noise, but will increase processing time": "建議用於背景噪音較大的影片,但會增加處理時間",
     "Dubbing Settings": "配音設定",
@@ -186,7 +184,6 @@
     "Bilingual": "雙語",
     "Translation only": "只有譯文",
     "Source only": "只有原文",
-    "Which subtitles are burned into this video": "燒錄進這段影片的字幕",
     "Azure MAI-Transcribe-2": "Azure MAI-Transcribe-2",
     "Local Qwen3-ASR runs best on an NVIDIA GPU or Apple Silicon (CPU works but is slow); cloud recognition requires a provider API key.": "本地 Qwen3-ASR 建議使用 NVIDIA GPU 或 Apple Silicon（CPU 可用但較慢）；雲端識別需要服務商 API 金鑰。",
     "Azure Speech key": "Azure Speech 金鑰",
@@ -208,5 +205,14 @@
     "Voice ID or the address of its page": "音色 ID 或音色頁面的網址",
     "Open a voice on fish.audio and copy the address of its page": "在 fish.audio 打開喜歡的音色，複製它頁面的網址",
     "Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch.": "本地語音識別尚未安裝。重新啟動 VideoLingo（uv run start.py）即可安裝：包含 PyTorch，需要數 GB 空間。",
-    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "人聲分離尚未安裝。重新啟動 VideoLingo（uv run start.py）即可安裝。"
+    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "人聲分離尚未安裝。重新啟動 VideoLingo（uv run start.py）即可安裝。",
+    "Whether to make a video with the subtitles": "是否生成帶字幕的影片",
+    "Which subtitles go into this video": "此影片中包含哪些字幕",
+    "Subtitles in the video": "影片中的字幕",
+    "Subtitle tracks in MP4 (no re-encoding)": "MP4 字幕軌（不重新編碼）",
+    "Subtitle tracks in MKV (no re-encoding)": "MKV 字幕軌（不重新編碼）",
+    "Burn into the picture (re-encodes the video)": "燒錄到畫面中（重新編碼影片）",
+    "Subtitle tracks are copied into the video in seconds and can be switched in the player. Burning draws them into the picture with the style below and encodes the whole video again. The dubbed video is always an MP4.": "字幕軌會在幾秒內複製進影片，可在播放器中切換。燒錄會按下方樣式把字幕繪製到畫面上，並重新編碼整個影片。配音影片始終為 MP4。",
+    "The video with the subtitles is ready: `{path}`": "帶字幕的影片已生成：`{path}`",
+    "Make a subtitle video": "生成字幕影片"
 }

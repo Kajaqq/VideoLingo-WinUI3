@@ -29,8 +29,6 @@
     "Input any language in natural language, as long as llm can understand": "Ingrese cualquier idioma en lenguaje natural, siempre que LLM pueda entenderlo",
     "Vocal separation enhance": "Mejora de separación vocal",
     "Vocal separation is unavailable in this installation": "La separación de voces no está disponible en esta instalación",
-    "Burn-in Subtitles": "Incrustar subtítulos",
-    "Whether to burn subtitles into the video, will increase processing time": "Si se deben incrustar los subtítulos en el video, aumentará el tiempo de procesamiento",
     "Video Resolution": "Resolución de video",
     "Recommended for videos with loud background noise, but will increase processing time": "Recomendado para videos con ruido de fondo fuerte, pero aumentará el tiempo de procesamiento",
     "Dubbing Settings": "Configuración de doblaje",
@@ -186,7 +184,6 @@
     "Bilingual": "Bilingüe",
     "Translation only": "Solo traducción",
     "Source only": "Solo original",
-    "Which subtitles are burned into this video": "Qué subtítulos se incrustan en este vídeo",
     "Azure MAI-Transcribe-2": "Azure MAI-Transcribe-2",
     "Local Qwen3-ASR runs best on an NVIDIA GPU or Apple Silicon (CPU works but is slow); cloud recognition requires a provider API key.": "Qwen3-ASR local funciona mejor con una GPU NVIDIA o Apple Silicon (la CPU es lenta); el reconocimiento en la nube requiere una clave API del proveedor.",
     "Azure Speech key": "Clave de Azure Speech",
@@ -208,5 +205,14 @@
     "Voice ID or the address of its page": "ID de la voz o la dirección de su página",
     "Open a voice on fish.audio and copy the address of its page": "Abra una voz en fish.audio y copie la dirección de su página",
     "Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch.": "El reconocimiento de voz local aún no está instalado. Reinicia VideoLingo (uv run start.py) para instalarlo: varios GB con PyTorch.",
-    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "La separación de voces aún no está instalada. Reinicia VideoLingo (uv run start.py) para instalarla."
+    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "La separación de voces aún no está instalada. Reinicia VideoLingo (uv run start.py) para instalarla.",
+    "Whether to make a video with the subtitles": "Si se crea un vídeo con los subtítulos",
+    "Which subtitles go into this video": "Qué subtítulos lleva este vídeo",
+    "Subtitles in the video": "Subtítulos en el vídeo",
+    "Subtitle tracks in MP4 (no re-encoding)": "Pistas de subtítulos en MP4 (sin recodificar)",
+    "Subtitle tracks in MKV (no re-encoding)": "Pistas de subtítulos en MKV (sin recodificar)",
+    "Burn into the picture (re-encodes the video)": "Incrustar en la imagen (recodifica el vídeo)",
+    "Subtitle tracks are copied into the video in seconds and can be switched in the player. Burning draws them into the picture with the style below and encodes the whole video again. The dubbed video is always an MP4.": "Las pistas de subtítulos se copian al vídeo en segundos y se pueden cambiar en el reproductor. Incrustarlos los dibuja en la imagen con el estilo de abajo y vuelve a codificar todo el vídeo. El vídeo doblado siempre es MP4.",
+    "The video with the subtitles is ready: `{path}`": "El vídeo con subtítulos está listo: `{path}`",
+    "Make a subtitle video": "Crear vídeo con subtítulos"
 }

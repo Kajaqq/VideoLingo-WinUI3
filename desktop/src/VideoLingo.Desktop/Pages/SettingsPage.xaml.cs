@@ -110,6 +110,7 @@ public sealed partial class SettingsPage : Page
             SetChoices(LocalBackend, "whisper.backend", "qwen", v => Loc.Get($"Backend_{v}"));
             SetChoices(MaiProvider, "whisper.mai_provider", "azure", v => Loc.Get($"MaiProvider_{v}"));
             SetChoices(BurnMode, "subtitle.sub_video_subtitles", "bilingual", v => Loc.Get($"BurnMode_{v}"));
+            SetChoices(VideoOutput, "subtitle.video_output", "mp4", v => Loc.Get($"VideoOutput_{v}"));
             SetSecret(ElevenLabsKey);
             SetSecret(OpenRouterKey);
             SetSecret(AzureKey);
@@ -185,6 +186,9 @@ public sealed partial class SettingsPage : Page
         AzureKeyCard.Visibility = Show(mai && provider == "azure");
         AzureRegionCard.Visibility = Show(mai && provider == "azure");
         BurnOptions.Visibility = Show(_doc.GetBool("burn_subtitles", true));
+        var burnIn = _doc.GetString("subtitle.video_output", "mp4") == "burn";
+        SourceStyleCard.Visibility = Show(burnIn);
+        TranslationStyleCard.Visibility = Show(burnIn);
         OpenRouterOptions.Visibility = Show(IsOpenRouter(_doc.GetString("api.base_url")));
         UpdateModelInfo();
     }

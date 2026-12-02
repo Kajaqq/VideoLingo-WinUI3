@@ -77,6 +77,65 @@ LOCAL_MODEL_PACKAGES = TORCH_PACKAGES | {
 }
 
 
+def test_python_314_by_default_and_312_313_still_supported():
+    from packaging.specifiers import SpecifierSet
+    supported = SpecifierSet(PYPROJECT['project']['requires-python'])
+    assert all(v in supported for v in ('3.12.9', '3.13.9', '3.14.9')) and '3.15.0' not in supported
+    assert (ROOT / '.python-version').read_text(encoding='utf-8').strip() == '3.14'
+    header = (ROOT / 'start.py').read_text(encoding='utf-8').split('# ///', 2)[1]
+    assert 'requires-python = ">=3.12,<3.15"' in header
+
+
+@pytest.mark.parametrize('host', ['apple', 'linux', 'windows'])
+@pytest.mark.parametrize('python', ['3.12', '3.13', '3.14'])
+def test_one_pytorch_version_on_every_python(host, python):
+    # 2.9 is the first PyTorch line with 3.14 wheels; every platform but Intel Macs uses it everywhere.
+    env = {**HOSTS[host], 'python_version': python}
+    extras = ['local-asr', 'demucs'] if host == 'apple' else ['cu128', 'cu126', 'cpu']
+    for extra in extras:
+        reqs = _requirements(PYPROJECT['project']['optional-dependencies'][extra], env)
+        assert [str(r.specifier) for r in reqs['torch']] == ['==2.9.1']
+        assert [str(r.specifier) for r in reqs['torchaudio']] == ['==2.9.1']
+        assert [str(r.specifier) for r in reqs['torchvision']] == ['==0.24.1']
+
+
+@pytest.mark.parametrize('host', ['apple', 'intel_mac', 'linux', 'windows'])
+def test_health_check_expects_the_pinned_pytorch(monkeypatch, host):
+    # env_check compares installed versions with its own copy of the pins; keep them in step.
+    monkeypatch.setattr(env_check.platform, 'system', lambda: HOSTS[host]['platform_system'])
+    monkeypatch.setattr(env_check.platform, 'machine', lambda: HOSTS[host]['platform_machine'])
+    extra = 'local-asr' if host in ('apple', 'intel_mac') else 'cu128'
+    reqs = _requirements(PYPROJECT['project']['optional-dependencies'][extra], HOSTS[host])
+    pinned = (str(reqs['torch'][0].specifier)[2:], str(reqs['torchvision'][0].specifier)[2:])
+    assert env_check.torch_versions() == pinned
+
+
+def test_whisperx_torch_override_is_scoped_to_its_release():
+    # WhisperX 3.8.6 pins torch~=2.8.0 (no 3.14 wheels). The override moves only its own pins to
+    # the 2.9 line, and the constraint holds WhisperX on the release the override is written for.
+    from packaging.requirements import Requirement
+    uv = PYPROJECT['tool']['uv']
+    (override,) = uv['override-dependencies']
+    assert override['package'] == {'name': 'whisperx', 'version': '3.8.6'}
+    assert uv['constraint-dependencies'] == ['whisperx==3.8.6']
+    reqs = {Requirement(raw).name: Requirement(raw) for raw in override['dependencies']}
+    assert set(reqs) == TORCH_PACKAGES | {'torchcodec'}
+    assert str(reqs['torch'].specifier) == str(reqs['torchaudio'].specifier) == '~=2.9.0'
+    assert str(reqs['torchvision'].specifier) == '~=0.24.0'
+    torchcodec = _requirements(PYPROJECT['project']['optional-dependencies']['whisperx'], HOSTS['windows'])['torchcodec']
+    assert torchcodec[0].specifier.contains('0.9.1') and not torchcodec[0].specifier.contains('0.7.0')
+    whisperx = _requirements(PYPROJECT['project']['optional-dependencies']['whisperx'], HOSTS['windows'])
+    assert str(whisperx['whisperx'][0].specifier) == '<3.9,>=3.8.6'
+    assert uv['required-version'] == '>=0.11.25'
+
+
+def test_audioop_lts_replaces_removed_stdlib_module_on_313():
+    # pydub imports audioop, which Python 3.13 removed.
+    assert 'audioop-lts' not in _base('windows')
+    for host in HOSTS:
+        assert 'audioop-lts' in _requirements(PYPROJECT['project']['dependencies'], {**HOSTS[host], 'python_version': '3.13'})
+
+
 def test_default_dependencies_leave_out_optional_stacks():
     for host in HOSTS:
         names = set(_base(host))
@@ -203,6 +262,13 @@ def test_unsupported_platform(monkeypatch, system, machine, release, expected):
     assert (reason is None) if expected is None else (expected in reason)
 
 
+@pytest.mark.parametrize('host,expected', [('intel_mac', '3.12'), ('apple', '3.14'), ('linux', '3.14'), ('windows', '3.14')])
+def test_intel_macs_stay_on_python_312(monkeypatch, host, expected):
+    monkeypatch.setattr(start.platform, 'system', lambda: HOSTS[host]['platform_system'])
+    monkeypatch.setattr(start.platform, 'machine', lambda: HOSTS[host]['platform_machine'])
+    assert start.python_request() == expected
+
+
 def test_old_apple_silicon_mac_can_install_without_local_asr(monkeypatch):
     monkeypatch.setattr(start.platform, 'system', lambda: 'Darwin')
     monkeypatch.setattr(start.platform, 'machine', lambda: 'arm64')
@@ -222,6 +288,7 @@ def start_env(tmp_path, monkeypatch):
     monkeypatch.setattr(start, 'find_uv', lambda: str(tmp_path / 'uv'))
     monkeypatch.setattr(start, 'unsupported_platform', lambda **kwargs: None)
     monkeypatch.setattr(start, 'load_config', lambda: {})
+    monkeypatch.setattr(start, 'python_request', lambda: '3.14')
     calls, codes = [], {}
     def run(cmd, **kwargs):
         calls.append([str(part) for part in cmd])
@@ -235,6 +302,7 @@ def test_start_syncs_prepares_then_launches(start_env):
     python, calls, _ = start_env
     assert start.main(['--api', '--port', '0']) == 0
     assert calls[0][1:3] == ['sync', '--inexact']
+    assert calls[0][-2:] == ['--python', '3.14']
     assert calls[1] == [str(python), 'env_check.py', '--prepare', '--quiet']
     assert calls[2] == [str(python), 'api.py', '--port', '0']
     assert start.main([]) == 0
@@ -252,6 +320,7 @@ def test_check_installs_nothing(start_env, capsys):
     python, calls, codes = start_env
     assert start.main(['--check']) == 0
     assert calls[0][1:4] == ['sync', '--check', '--inexact']
+    assert calls[0][-2:] == ['--python', '3.14']
     assert calls[1] == [str(python), 'env_check.py', '--check']
     codes['sync'] = 1
     assert start.main(['--check']) == 1
@@ -407,7 +476,7 @@ def _versions(builds=('cpu', 'cpu', 'cpu'), host='intel_mac'):
     for name, reqs in {**_base(host), **_extra('local-asr', host)}.items():
         lower = [s.version for s in reqs[0].specifier if s.operator in ('==', '>=')]
         versions[name] = lower[0] if lower else '1.0'
-    torch_versions = ('2.2.2', '2.2.2', '0.17.2') if host == 'intel_mac' else ('2.8.0', '2.8.0', '0.23.0')
+    torch_versions = ('2.2.2', '2.2.2', '0.17.2') if host == 'intel_mac' else ('2.9.1', '2.9.1', '0.24.1')
     for name, version, build in zip(('torch', 'torchaudio', 'torchvision'), torch_versions, builds):
         versions[name] = version + ('+' + build if build else '')
     return versions
@@ -417,6 +486,7 @@ def _patch_health(monkeypatch, versions, gpu=False, host='intel_mac'):
     # Health checks run as the given host whatever machine runs them, so the Qwen engine
     # and PyTorch versions they expect match the versions above.
     monkeypatch.setattr(env_check, 'package_version', versions.get)
+    monkeypatch.setattr(env_check, 'python_version', lambda: (3, 12) if host == 'intel_mac' else (3, 14))
     monkeypatch.setattr(env_check, 'detect_nvidia_gpu', lambda: gpu)
     monkeypatch.setattr(env_check.platform, 'system', lambda: HOSTS[host]['platform_system'])
     monkeypatch.setattr(env_check.platform, 'machine', lambda: HOSTS[host]['platform_machine'])
@@ -443,6 +513,17 @@ def test_cpu_build_with_gpu_is_only_a_warning(monkeypatch, capsys):
     _patch_health(monkeypatch, _versions(('cpu', 'cpu', 'cpu'), host='linux'), gpu=True, host='linux')
     assert env_check.health_check() == 0
     assert '--torch cu128' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('host,version,expected', [
+    ('windows', (3, 14), 0), ('windows', (3, 13), 0), ('windows', (3, 12), 0), ('windows', (3, 15), 1),
+    ('intel_mac', (3, 12), 0), ('intel_mac', (3, 13), 1),
+])
+def test_health_check_python_version(monkeypatch, capsys, host, version, expected):
+    _patch_health(monkeypatch, _versions(host=host), host=host)
+    monkeypatch.setattr(env_check, 'python_version', lambda: version)
+    assert env_check.health_check() == expected
+    assert ('VideoLingo uses Python' in capsys.readouterr().out) == bool(expected)
 
 
 def test_health_check_requires_platform_qwen_package(monkeypatch, capsys):

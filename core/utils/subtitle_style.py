@@ -35,6 +35,12 @@ BURN_MODES = ("bilingual", "translation", "source")
 # The key of each video in config.yaml and what it shows without the key
 BURN_MODE_KEYS = {"subtitle": ("subtitle.sub_video_subtitles", "bilingual"), "dubbed": ("subtitle.dub_video_subtitles", "translation")}
 
+# How the subtitles go into the videos: soft tracks in an MP4 or MKV (the streams are copied, nothing
+# is encoded again) or burned into the picture (the video is encoded again)
+VIDEO_OUTPUTS = ("mp4", "mkv", "burn")
+VIDEO_OUTPUT_KEY = "subtitle.video_output"
+DEFAULT_VIDEO_OUTPUT = "mp4"
+
 
 def default_font():
     # Linux needs the Google Noto fonts: apt-get install fonts-noto
@@ -121,6 +127,15 @@ def get_burn_mode(video):
         rprint(f"[yellow]⚠️ {key} = {mode!r} can not be used, using {default!r}[/yellow]")
         mode = default
     return mode
+
+
+def get_video_output():
+    """`mp4` or `mkv` (soft subtitle tracks, no re-encoding) or `burn` (burned in, re-encoded)."""
+    output = load_key_or(VIDEO_OUTPUT_KEY, DEFAULT_VIDEO_OUTPUT)
+    if output not in VIDEO_OUTPUTS:
+        rprint(f"[yellow]⚠️ {VIDEO_OUTPUT_KEY} = {output!r} can not be used, using {DEFAULT_VIDEO_OUTPUT!r}[/yellow]")
+        output = DEFAULT_VIDEO_OUTPUT
+    return output
 
 
 def get_shown_kinds(video, source_srt):

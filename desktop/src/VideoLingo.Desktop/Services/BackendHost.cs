@@ -16,7 +16,7 @@ public enum BackendState { Stopped, Starting, Installing, Ready, RepoMissing, No
 /// </summary>
 public sealed partial class BackendHost(AppSettings settings, LogBuffer log) : ObservableObject
 {
-    public const int RequiredApiLevel = 2;
+    public const int RequiredApiLevel = 3;
     private const string ReadyPrefix = "VIDEOLINGO_API_READY port=";
 
     private Process? _process;

@@ -4,6 +4,12 @@
 # `uv sync` builds .venv from this file and uv.lock; `uv run start.py` does that and
 # starts the app, adding the extras that config.yaml needs. Run `uv lock` after changing a pin.
 #
+# Python 3.14 is the default (.python-version); 3.12 and 3.13 still work. PyTorch is 2.9.1 on every
+# Python version and platform (2.9 is the first line with 3.14 wheels; see the WhisperX override
+# below), except Intel Macs, which keep 2.2.2.
+# Intel Macs stay on 3.12: NumPy 1.26 and PyTorch 2.2.2, the last builds for them, have no newer
+# wheels, so start.py asks uv for 3.12 there.
+#
 # The base install has no PyTorch: transcription and translation go through APIs.
 # Local models are extras, and each needs one PyTorch build extra (cu128, cu126 or cpu) on Windows/Linux:
 #
@@ -19,7 +25,7 @@ name = "videolingo"
 version = "3.2.0"
 description = "Video translation, localization and dubbing: ASR, LLM translation, bilingual subtitles and TTS"
 readme = "README.md"
-requires-python = "==3.12.*"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "numpy>=1.26,<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "numpy>=2.1,<3; sys_platform != 'darwin' or platform_machine != 'x86_64'",
@@ -28,6 +34,8 @@ dependencies = [
     "openpyxl>=3.1.5,<4",
     "pandas>=2.2.3,<4",
     "pydub>=0.25.1,<0.26",
+    # pydub needs audioop, which Python 3.13 removed from the standard library.
+    "audioop-lts>=0.2.1,<0.3; python_version >= '3.13'",
     # Reference clips for voice cloning (core/_9_refer_audio.py); came with librosa before it moved to local-asr.
     "soundfile>=0.12,<1",
     "static-ffmpeg==3.0",
@@ -75,41 +83,43 @@ local-asr = [
     "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "torchaudio==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "torchvision==0.17.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
-    "torch==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    "torchaudio==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    "torchvision==0.23.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torch==2.9.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torchaudio==2.9.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torchvision==0.24.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 # Vocal separation. Its sphn dependency has no Intel macOS wheel. Needs a PyTorch extra on Windows/Linux.
 demucs = [
     "demucs>=4.1.0,<5; sys_platform != 'darwin' or platform_machine != 'x86_64'",
-    "torch==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    "torchaudio==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    "torchvision==0.23.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torch==2.9.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torchaudio==2.9.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torchvision==0.24.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 # PyTorch builds for Windows and Linux; they conflict. start.py adds one whenever a local model extra is on.
 # cu128 runs on Volta (sm_70) and newer; cu126 still covers Maxwell and Pascal (sm_50 to sm_61).
+# 2.9.1 on every Python version: 2.8 has no 3.14 wheels.
 cu128 = [
-    "torch==2.8.0; sys_platform != 'darwin'",
-    "torchaudio==2.8.0; sys_platform != 'darwin'",
-    "torchvision==0.23.0; sys_platform != 'darwin'",
+    "torch==2.9.1; sys_platform != 'darwin'",
+    "torchaudio==2.9.1; sys_platform != 'darwin'",
+    "torchvision==0.24.1; sys_platform != 'darwin'",
 ]
 cu126 = [
-    "torch==2.8.0; sys_platform != 'darwin'",
-    "torchaudio==2.8.0; sys_platform != 'darwin'",
-    "torchvision==0.23.0; sys_platform != 'darwin'",
+    "torch==2.9.1; sys_platform != 'darwin'",
+    "torchaudio==2.9.1; sys_platform != 'darwin'",
+    "torchvision==0.24.1; sys_platform != 'darwin'",
 ]
 cpu = [
-    "torch==2.8.0; sys_platform != 'darwin'",
-    "torchaudio==2.8.0; sys_platform != 'darwin'",
-    "torchvision==0.23.0; sys_platform != 'darwin'",
+    "torch==2.9.1; sys_platform != 'darwin'",
+    "torchaudio==2.9.1; sys_platform != 'darwin'",
+    "torchvision==0.24.1; sys_platform != 'darwin'",
 ]
 # Optional local WhisperX backend (docs/pages/docs/whisperx-manual.en-US.md), used with local-asr.
-# Not on macOS: WhisperX needs huggingface-hub<1 and Torch 2.8, which MLX (Apple Silicon) and Intel Macs lack.
+# Not on macOS: WhisperX needs huggingface-hub<1, which MLX (Apple Silicon) lacks, and a newer Torch than Intel Macs have.
 whisperx = [
     "whisperx>=3.8.6,<3.9; sys_platform != 'darwin'",
     "ctranslate2>=4.5,<5; sys_platform != 'darwin'",
     "pyannote-audio>=4.0.4,<5; sys_platform != 'darwin'",
-    "torchcodec>=0.7,<0.8; sys_platform != 'darwin'",
+    # TorchCodec 0.9 matches PyTorch 2.9. Like WhisperX itself, only x86_64 Linux and Windows (no Linux ARM wheels).
+    "torchcodec>=0.9,<0.10; sys_platform == 'win32' or (sys_platform == 'linux' and platform_machine == 'x86_64')",
 ]
 
 [dependency-groups]
@@ -123,10 +133,32 @@ dev = [
 # ------------
 
 [tool.uv]
+# Scoped dependency overrides (below) need uv 0.11.25 or later.
+required-version = ">=0.11.25"
 # Flat layout (core/, api.py, st.py): run from the checkout, don't build a wheel.
 package = false
 default-groups = ["dev"]
 conflicts = [[{ extra = "cpu" }, { extra = "cu128" }, { extra = "cu126" }]]
+# ------------
+# WhisperX on PyTorch 2.9
+# ------------
+# WhisperX 3.8.6, the latest release, pins torch~=2.8.0 and declares Requires-Python <3.14 (uv
+# ignores that upper bound; upstream fix pending: m-bain/whisperX#1411). This override replaces only
+# WhisperX 3.8.6's own PyTorch pins with the 2.9 line used everywhere else. It is scoped to that
+# release on purpose: a global torch override would change every package's torch requirement. The
+# constraint holds WhisperX on 3.8.6, the release the override is written for; a newer release
+# would bring its own pins. Transcription, alignment, Silero VAD and Demucs output were
+# bit-identical between PyTorch 2.8.0 and 2.9.1 on CPU.
+# Remove both once a WhisperX release supports PyTorch 2.9 and Python 3.14.
+constraint-dependencies = ["whisperx==3.8.6"]
+override-dependencies = [
+    { package = { name = "whisperx", version = "3.8.6" }, dependencies = [
+        "torch~=2.9.0",
+        "torchaudio~=2.9.0",
+        "torchvision~=0.24.0",
+        "torchcodec>=0.9.0,<0.10.0; (sys_platform == 'linux' and platform_machine == 'x86_64') or sys_platform == 'darwin' or sys_platform == 'win32'",
+    ] },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

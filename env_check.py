@@ -54,9 +54,18 @@ def intel_mac() -> bool:
     return platform.system() == "Darwin" and platform.machine() == "x86_64"
 
 
+def python_version() -> tuple[int, int]:
+    return sys.version_info[:2]
+
+
+def supported_pythons() -> set[tuple[int, int]]:
+    """Intel Macs stay on 3.12: NumPy 1.26 and PyTorch 2.2.2 have no newer wheels."""
+    return {(3, 12)} if intel_mac() else {(3, 12), (3, 13), (3, 14)}
+
+
 def torch_versions() -> tuple[str, str]:
-    # PyTorch 2.2.x is the last wheel family published for Intel macOS.
-    return ("2.2.2", "0.17.2") if intel_mac() else ("2.8.0", "0.23.0")
+    # Must match the pins in pyproject.toml. PyTorch 2.2.x is the last wheel family published for Intel macOS.
+    return ("2.2.2", "0.17.2") if intel_mac() else ("2.9.1", "0.24.1")
 
 
 def qwen_asr_package() -> str:
@@ -174,8 +183,9 @@ def prepare(quiet=False) -> int:
 def health_check(quiet=False, quick=False) -> int:
     errors: list[str] = []
     warnings: list[str] = []
-    if sys.version_info[:2] != (3, 12):
-        errors.append("VideoLingo uses Python 3.12; run uv run start.py to rebuild the environment")
+    if python_version() not in supported_pythons():
+        wanted = " or ".join(f"{major}.{minor}" for major, minor in sorted(supported_pythons()))
+        errors.append(f"VideoLingo uses Python {wanted} here; run uv run start.py to rebuild the environment")
     torch_version, vision_version = torch_versions()
     required = {
         "streamlit": None,

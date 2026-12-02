@@ -19,6 +19,8 @@ public sealed partial class ResultsPage : Page
 {
     /// <summary>Subtitle files written by core/_6_gen_sub.py, in the order offered.</summary>
     private static readonly string[] TrackFiles = ["src_trans.srt", "trans_src.srt", "trans.srt", "src.srt"];
+    // Burned or soft subtitles in an MP4, soft subtitles in an MKV (subtitle.video_output)
+    private static readonly string[] SubtitleVideos = ["output_sub.mp4", "output_sub.mkv"];
 
     private readonly MediaPlayer _player = new();
     private MediaSource? _source;
@@ -101,7 +103,7 @@ public sealed partial class ResultsPage : Page
             _burned = await BurnedAsync();
             if (!_shown)
                 return; // left the page while waiting
-            OpenVideoButton.Visibility = _burned && files.Contains("output_sub.mp4") ? Visibility.Visible : Visibility.Collapsed;
+            OpenVideoButton.Visibility = _burned && SubtitleVideos.Any(files.Contains) ? Visibility.Visible : Visibility.Collapsed;
 
             if (!has)
             {
@@ -268,10 +270,11 @@ public sealed partial class ResultsPage : Page
 
     private void OpenVideo_Click(object sender, RoutedEventArgs e)
     {
-        if (OutputDir is { } output && File.Exists(Path.Combine(output, "output_sub.mp4")))
+        if (OutputDir is { } output
+            && SubtitleVideos.Select(name => Path.Combine(output, name)).FirstOrDefault(File.Exists) is { } video)
         {
             _player.Pause();
-            Shell.OpenFile(Path.Combine(output, "output_sub.mp4"));
+            Shell.OpenFile(video);
         }
     }
 

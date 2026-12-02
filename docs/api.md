@@ -118,11 +118,11 @@ whether it is set. `PATCH /settings` changes several dotted keys, the names used
 - `422` for an unknown key or a value of another type than the current one (`true` for a
   boolean, a number for a number, a string for a string). Settings that the UI adds to an
   older `config.yaml` (`whisper.backend`, `whisper.mai_*`, `translation_style`,
-  `pause_after_translate`, `subtitle.*_video_subtitles`, `subtitle.target_multiplier`,
-  `subtitle.style.*`) may be missing from the file and are then added.
+  `pause_after_translate`, `subtitle.*_video_subtitles`, `subtitle.video_output`,
+  `subtitle.target_multiplier`, `subtitle.style.*`) may be missing from the file and are then added.
 - Send only the keys that changed; masked secrets are never sent back.
 - Settings with fixed choices (`whisper.runtime`, `whisper.backend`, `whisper.mai_provider`,
-  `subtitle.*_video_subtitles`, `ytb_resolution`) must be one of them (`422` otherwise).
+  `subtitle.*_video_subtitles`, `subtitle.video_output`, `ytb_resolution`) must be one of them (`422` otherwise).
 
 Helpers for a settings page:
 

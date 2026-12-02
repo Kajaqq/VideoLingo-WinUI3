@@ -25,7 +25,7 @@ Full current application bounds are in `pyproject.toml` and the resolved version
 
 ## Deployment alignment
 
-- Host: `uv run start.py` runs `uv sync --inexact` (uv provides Python 3.12), then
+- Host: `uv run start.py` runs `uv sync --inexact` (uv provides Python 3.14, or 3.12 on Intel Macs), then
   `env_check.py --prepare`. PyTorch is installed only with the local model extras;
   Windows/Linux then get cu128 PyTorch by default; `--torch cpu`
   selects the `cpu` extra, and the installed build is kept on later starts. Drivers

@@ -34,12 +34,35 @@ def burned_subtitles_settings():
                 options=list(BURN_MODES),
                 index=BURN_MODES.index(mode),
                 format_func=labels.get,
-                help=t("Which subtitles are burned into this video"),
+                help=t("Which subtitles go into this video"),
                 key=f"burn_mode_{video}",
             )
         if selected != mode:
             update_key(key, selected, add_missing=True)
             st.rerun()
+
+
+def video_output_settings():
+    """Soft subtitle tracks in an MP4 or MKV (no re-encoding) or burned in; returns the choice."""
+    from core.utils.subtitle_style import VIDEO_OUTPUTS, VIDEO_OUTPUT_KEY, get_video_output
+    labels = {
+        "mp4": t("Subtitle tracks in MP4 (no re-encoding)"),
+        "mkv": t("Subtitle tracks in MKV (no re-encoding)"),
+        "burn": t("Burn into the picture (re-encodes the video)"),
+    }
+    current = get_video_output()
+    selected = st.selectbox(
+        t("Subtitles in the video"),
+        options=list(VIDEO_OUTPUTS),
+        index=VIDEO_OUTPUTS.index(current),
+        format_func=labels.get,
+        help=t("Subtitle tracks are copied into the video in seconds and can be switched in the player. Burning draws them into the picture with the style below and encodes the whole video again. The dubbed video is always an MP4."),
+        key="video_output",
+    )
+    if selected != current:
+        update_key(VIDEO_OUTPUT_KEY, selected, add_missing=True)
+        st.rerun()
+    return selected
 
 
 def subtitle_style_settings():
@@ -324,25 +347,25 @@ def page_setting():
         audio_only = is_audio_only_input()
         if audio_only:
             st.toggle(
-                t("Burn-in Subtitles"),
+                t("Make a subtitle video"),
                 value=False,
                 disabled=True,
                 help=t("Audio-only input produces subtitle files only; no video is generated."),
             )
         else:
             burn_subtitles = st.toggle(
-                t("Burn-in Subtitles"),
+                t("Make a subtitle video"),
                 value=load_key("burn_subtitles"),
-                help=t(
-                    "Whether to burn subtitles into the video, will increase processing time"
-                ),
+                help=t("Whether to make a video with the subtitles"),
             )
             if burn_subtitles != load_key("burn_subtitles"):
                 update_key("burn_subtitles", burn_subtitles)
                 st.rerun()
             if burn_subtitles:
+                video_output = video_output_settings()
                 burned_subtitles_settings()
-                subtitle_style_settings()
+                if video_output == "burn":
+                    subtitle_style_settings()
 
         pause_before_translate = st.toggle(
             t("Pause before translation"),

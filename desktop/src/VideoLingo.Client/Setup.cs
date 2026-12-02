@@ -5,10 +5,10 @@ namespace VideoLingo.Client;
 /// <summary>One NVIDIA GPU as reported by `nvidia-smi --query-gpu=name,compute_cap,driver_version --format=csv,noheader`.</summary>
 public sealed record GpuInfo(string Name, Version? ComputeCapability, Version? DriverVersion)
 {
-    /// <summary>PyTorch 2.8 cu128 wheels run on Volta (7.0) and newer.</summary>
+    /// <summary>PyTorch 2.9 cu128 wheels run on Volta (7.0) and newer.</summary>
     public static readonly Version Cu128MinComputeCapability = new(7, 0);
 
-    /// <summary>PyTorch 2.8 cu126 wheels still cover Maxwell (5.0) and Pascal.</summary>
+    /// <summary>PyTorch 2.9 cu126 wheels still cover Maxwell (5.0) and Pascal.</summary>
     public static readonly Version MinComputeCapability = new(5, 0);
 
     /// <summary>

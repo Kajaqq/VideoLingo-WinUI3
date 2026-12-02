@@ -35,7 +35,7 @@ runner = TaskRunner()
 operation_lock = Lock()
 OUTPUT = Path("output")
 ROOT = Path(__file__).resolve().parent
-API_LEVEL = 2  # raised when a client needs to know about new endpoints
+API_LEVEL = 3  # raised when a client needs to know about new endpoints
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 server = None  # the uvicorn server when started from __main__, for /shutdown
 
@@ -216,9 +216,11 @@ def stage_results(files):
     """Which stages have their results in output/, the same checks as the Streamlit page."""
     from core._1_ytdlp import is_audio_only_input
     from core.utils.models import _TEXT_DONE_MARKER
+    from core.utils.models import _SUB_VIDEO_FILES
     transcribed = "src.srt" in files
+    has_video = any(Path(path).name in files for path in _SUB_VIDEO_FILES)
     subtitled = Path(_TEXT_DONE_MARKER).exists() or (
-        transcribed and "trans.srt" in files and ("output_sub.mp4" in files or is_audio_only_input()))
+        transcribed and "trans.srt" in files and (has_video or is_audio_only_input()))
     return {"transcribed": transcribed, "subtitled": subtitled}
 
 
@@ -256,7 +258,7 @@ def stop():
 
 def addable_keys():
     """Settings the UI adds to a config.yaml written before they existed, with an example value for the type."""
-    from core.utils.subtitle_style import DEFAULT_STYLE, BURN_MODE_KEYS
+    from core.utils.subtitle_style import DEFAULT_STYLE, BURN_MODE_KEYS, VIDEO_OUTPUT_KEY, DEFAULT_VIDEO_OUTPUT
     keys = {
         "whisper.backend": "qwen", "whisper.mai_provider": "azure", "whisper.mai_api_key": "",
         "whisper.mai_region": "", "whisper.mai_openrouter_api_key": "",
@@ -265,6 +267,7 @@ def addable_keys():
         "api.openrouter.deny_data_collection": False, "api.openrouter.reasoning_effort": "",
     }
     keys.update({key: default for key, default in BURN_MODE_KEYS.values()})
+    keys[VIDEO_OUTPUT_KEY] = DEFAULT_VIDEO_OUTPUT
     keys.update({f"subtitle.style.{kind}.{key}": value
                  for kind, style in DEFAULT_STYLE.items() for key, value in style.items()})
     return keys

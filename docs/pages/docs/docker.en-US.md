@@ -18,10 +18,10 @@ outputs and private notes, but does not sanitize a modified configuration file.
 docker build -t videolingo .
 ```
 
-The image is `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`. uv installs Python 3.12
+The image is `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`. uv installs Python 3.14
 into it and runs `uv sync --locked` with the `local-asr`, `demucs` and `cu128` extras against
-`uv.lock`, so the image gets exactly the locked versions: Torch/torchaudio 2.8.0 and
-torchvision 0.23.0 from the cu128 index, and Demucs 4.1. No GPU is required at build time.
+`uv.lock`, so the image gets exactly the locked versions: Torch/torchaudio 2.9.1 and
+torchvision 0.24.1 from the cu128 index (2.9 is the first PyTorch line with Python 3.14 wheels), and Demucs 4.1. No GPU is required at build time.
 For a much smaller API-only image (ElevenLabs or MAI speech recognition), remove the three
 `--extra` options from the `uv sync` line of the Dockerfile.
 
