@@ -409,13 +409,16 @@ class SrtTests(unittest.TestCase):
                 "ass=/work/secondary.ass:fontsdir=fonts:shaping=simple,ass=/work/main.ass:fontsdir=fonts:shaping=simple",
             )
 
-    def test_paths_ffmpeg_would_misread_are_refused(self):
+    def test_paths_ffmpeg_would_misread_are_escaped(self):
         script = [typeset.Script("main.ass", typeset.SIMPLE, "")]
-        for directory in ("/tmp/it's here", "/tmp/a:b", "/tmp/a,b", "C:\\work", "/tmp/[x]", "/tmp/a b"):
-            with self.assertRaises(ValueError, msg=directory):
-                typeset.filter_chain(script, directory=directory)
-        with self.assertRaises(ValueError):
-            typeset.filter_chain(script, fonts_dir="/fonts dir", directory="/tmp")
+        self.assertEqual(
+            typeset.filter_chain(script, fonts_dir="/fonts dir", directory="/tmp/it's [a],b;c:d!"),
+            r"ass=/tmp/it\\\'s\ \[a\]\,b\;c\\:d!/main.ass:fontsdir=/fonts\ dir:shaping=simple",
+        )
+        self.assertEqual(typeset.filter_value("C:\\work"), r"C\\:\\\\work")
+        for value in ("", "/tmp/a\nb"):
+            with self.assertRaises(ValueError, msg=value):
+                typeset.filter_value(value)
 
 
 class LineTests(unittest.TestCase):
@@ -688,6 +691,20 @@ class RenderTests(unittest.TestCase):
             Path(REPO_ROOT, directory, script.name).write_text(script.text, encoding="utf-8")
         chain = typeset.filter_chain(scripts, fonts_dir=_relative(typeset.FONTS_DIR), directory=directory)
         return self._draw("format=yuv420p," + chain, size)
+
+    def test_a_folder_name_with_filter_characters_is_read_as_written(self):
+        if not AVAILABLE:
+            self.skipTest("needs the subtitle fonts")
+        script, style, ordinary, long = next(iter(AVAILABLE.values()))
+        scripts, _ = typeset.build_scripts(cues(ordinary), [], *LANDSCAPE)
+        name = "it's [a],b;c d!" + ("" if os.name == "nt" else ":e")  # Windows forbids ':' in names
+        directory = f"{self._directory()}/{name}"
+        Path(REPO_ROOT, directory).mkdir()
+        for item in scripts:
+            Path(REPO_ROOT, directory, item.name).write_text(item.text, encoding="utf-8")
+        chain = typeset.filter_chain(scripts, fonts_dir=_relative(typeset.FONTS_DIR), directory=directory)
+        frame, log = self._draw("format=yuv420p," + chain, LANDSCAPE)
+        self.assertTrue(any(frame), log[-2000:])  # the subtitle was drawn, so ffmpeg found the script
 
     def test_no_language_runs_off_the_frame(self):
         for size in (LANDSCAPE, PORTRAIT, SQUARE):

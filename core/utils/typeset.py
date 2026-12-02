@@ -1363,7 +1363,19 @@ def _describe(track, blocks):
     }
 
 
-_PLAIN_PATH = re.compile(r"[\w./+-]+")
+_OPTION_SPECIAL = re.compile(r"([\\':])")
+_GRAPH_SPECIAL = re.compile(r"([\\'\[\],;\s])")
+
+
+def filter_value(value):
+    """`value` escaped for an option of a filter in an ffmpeg filtergraph.
+
+    ffmpeg unescapes twice: the graph (\\ ' [ ] , ; and whitespace) and then the
+    filter's options (\\ ' :), so a path with any of these is still read as written.
+    """
+    if not value or any(ord(char) < 32 for char in value):
+        raise ValueError(f"path cannot be used in an ffmpeg filter: {value!r}")
+    return _GRAPH_SPECIAL.sub(r"\\\1", _OPTION_SPECIAL.sub(r"\\\1", value))
 
 
 def filter_chain(scripts, fonts_dir="fonts", directory=""):
@@ -1375,10 +1387,7 @@ def filter_chain(scripts, fonts_dir="fonts", directory=""):
     filters = []
     for script in scripts:
         path = f"{directory.rstrip('/')}/{script.name}" if directory else script.name
-        for value in (path, fonts_dir):
-            if not _PLAIN_PATH.fullmatch(value):
-                raise ValueError(f"path needs escaping in an ffmpeg filter: {value!r}")
-        filters.append(f"ass={path}:fontsdir={fonts_dir}:shaping={script.shaping}")
+        filters.append(f"ass={filter_value(path)}:fontsdir={filter_value(fonts_dir)}:shaping={script.shaping}")
     return ",".join(filters)
 
 

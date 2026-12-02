@@ -225,7 +225,7 @@ def get_typeset_filters(video, source_srt, translation_srt, width, height, kinds
         for script in scripts:
             with open(os.path.join(out_dir, script.name), "w", encoding="utf-8") as handle:
                 handle.write(script.text)
-        # Relative paths: a Windows drive letter would need escaping inside the filter
+        # Relative paths keep the filter short; filter_chain escapes what ffmpeg would misread
         fonts_dir = os.path.relpath(typeset.FONTS_DIR).replace(os.sep, "/")
         return typeset.filter_chain(scripts, fonts_dir, out_dir)
     except Exception as error:  # never lose the video to the typesetter: burn it the plain way

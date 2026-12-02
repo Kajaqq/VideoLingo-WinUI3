@@ -63,13 +63,14 @@ def test_without_a_font_name_the_typesetter_burns_them_first(workspace, monkeypa
     typeset_filters, plain_filters = _candidates()
     assert plain_filters == _plain()
     assert not stale.exists()  # the scripts of an earlier run are not burnt in
-    parts = typeset_filters.split(",")
+    parts = re.split(r"(?<!\\),", typeset_filters)
     assert parts
     for part in parts:
-        match = re.fullmatch(r"ass=(output/ass/subtitle/[\w.-]+\.ass):fontsdir=([\w./+-]+):shaping=\w+", part)
+        match = re.fullmatch(r"ass=(output/ass/subtitle/[\w.-]+\.ass):fontsdir=((?:\\.|[^:\\])+):shaping=\w+", part)
         assert match, part
         assert Path(match[1]).is_file()
-        assert Path(match[2]).resolve() == Path(typeset.FONTS_DIR).resolve()
+        fonts_dir = re.sub(r"\\(.)", r"\1", re.sub(r"\\(.)", r"\1", match[2]))  # graph, then option escaping
+        assert Path(fonts_dir).resolve() == Path(typeset.FONTS_DIR).resolve()
 
 
 def test_a_font_of_the_users_choice_is_burnt_with_the_subtitles_filter(workspace, monkeypatch):
