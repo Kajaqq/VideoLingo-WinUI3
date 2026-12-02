@@ -19,9 +19,11 @@ docker build -t videolingo .
 ```
 
 The image is `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`. uv installs Python 3.12
-into it and runs `uv sync --locked` against `uv.lock`, so the image gets exactly the
-locked versions: Torch/torchaudio 2.8.0 and torchvision 0.23.0 from the cu128 index,
-and Demucs 4.1. No GPU is required at build time.
+into it and runs `uv sync --locked` with the `local-asr`, `demucs` and `cu128` extras against
+`uv.lock`, so the image gets exactly the locked versions: Torch/torchaudio 2.8.0 and
+torchvision 0.23.0 from the cu128 index, and Demucs 4.1. No GPU is required at build time.
+For a much smaller API-only image (ElevenLabs or MAI speech recognition), remove the three
+`--extra` options from the `uv sync` line of the Dockerfile.
 
 The image is Linux, so local recognition uses the default Qwen3-ASR + ForcedAligner
 through the official qwen-asr package (Transformers 4.57, Hub <1) on CUDA. WhisperX

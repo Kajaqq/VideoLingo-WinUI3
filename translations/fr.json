@@ -206,5 +206,7 @@
     "Fixed voice": "Voix fixe",
     "Another voice of fish.audio": "Une autre voix de fish.audio",
     "Voice ID or the address of its page": "ID de la voix ou adresse de sa page",
-    "Open a voice on fish.audio and copy the address of its page": "Ouvrez une voix sur fish.audio et copiez l'adresse de sa page"
+    "Open a voice on fish.audio and copy the address of its page": "Ouvrez une voix sur fish.audio et copiez l'adresse de sa page",
+    "Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch.": "La reconnaissance vocale locale n'est pas encore installée. Redémarrez VideoLingo (uv run start.py) pour l'installer : plusieurs Go avec PyTorch.",
+    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "La séparation vocale n'est pas encore installée. Redémarrez VideoLingo (uv run start.py) pour l'installer."
 }

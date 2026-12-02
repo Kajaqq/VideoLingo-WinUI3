@@ -128,7 +128,7 @@ Helpers for a settings page:
 
 | Request | Result |
 |---|---|
-| `GET /settings/options` | `recognition_languages` (`code`, `label`), `enums` (the fixed choices above), `whisperx_installed`, `demucs_available`, `video_formats`, `audio_formats` |
+| `GET /settings/options` | `recognition_languages` (`code`, `label`), `enums` (the fixed choices above), `whisperx_installed`, `demucs_available` (vocal separation can be turned on: installed, or installed by the next `uv run start.py`; false only on Intel Macs without it), `video_formats`, `audio_formats` |
 | `POST /settings/check-llm` | `{"ok", "error", "credits"}`: one test request to the configured LLM, never from the cache. For OpenRouter, `credits` has `usage`, `limit`, `limit_remaining` and `is_free_tier` of the key (USD) |
 | `GET /settings/llm-models` | `{"models": [...], "details": [...]}` from the base URL's `/models`; empty when it can not be read. For OpenRouter, `details` lists `id`, `name`, `context_length`, `prompt_price` / `completion_price` (USD per million tokens, `null` when unknown), `json` and `reasoning` support |
 | `POST /settings/detect-azure-region` | `{"region"}`: the region of the saved `whisper.mai_api_key`, saved to `whisper.mai_region` when found |
@@ -216,7 +216,7 @@ be overwritten); move results elsewhere first if you want to keep multiple versi
 ## Tests (no model downloads)
 
 pytest and httpx are in the environment that `uv run start.py` syncs (the default `dev`
-group). `--no-sync` keeps uv from re-syncing, which would swap a CPU-only PyTorch back to cu128.
+group). `--no-sync` keeps uv from re-syncing without the extras that `start.py` chose.
 
 ```bash
 uv run --no-sync pytest tests/test_api.py

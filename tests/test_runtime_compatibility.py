@@ -10,7 +10,6 @@ import types
 
 import pytest
 import requests
-from huggingface_hub.errors import LocalEntryNotFoundError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,6 +68,7 @@ def test_sovits_network_failure_is_not_ready(monkeypatch):
 
 @pytest.mark.parametrize('mode', ['global', 'project', 'missing', 'partial', 'direct'])
 def test_cache_resolution_offline_first(tmp_path, monkeypatch, mode):
+    LocalEntryNotFoundError = pytest.importorskip('huggingface_hub.errors').LocalEntryNotFoundError
     namespace = functions('core/asr_backend/whisperX_local.py',
                           ['_complete_model_directory', 'resolve_whisper_model'],
                           {'Path': Path, 'rprint': lambda *a: None})

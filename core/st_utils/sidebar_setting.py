@@ -7,6 +7,11 @@ from core.utils import *
 from core.utils.ask_gpt import is_local_endpoint, normalize_base_url
 
 
+def local_asr_installed():
+    """qwen-asr, or mlx-audio on Apple Silicon: the local-asr extra."""
+    return any(importlib.util.find_spec(name) is not None for name in ("qwen_asr", "mlx_audio"))
+
+
 def config_input(label, key, help=None, placeholder=None):
     """Generic config input handler"""
     val = st.text_input(label, value=load_key(key), help=help, placeholder=placeholder)
@@ -223,6 +228,8 @@ def page_setting():
                 st.rerun()
             if backend == "whisperx" and importlib.util.find_spec("whisperx") is None:
                 st.warning(t("WhisperX is not installed. Run uv run start.py --whisperx to add it (docs/pages/docs/whisperx-manual.en-US.md), or set whisper.backend to qwen."))
+            elif backend == "qwen" and not local_asr_installed():
+                st.warning(t("Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch."))
         if runtime == "elevenlabs":
             config_input(t("ElevenLabs API"), "whisper.elevenlabs_api_key")
         elif runtime == "mai":
@@ -294,7 +301,9 @@ def page_setting():
             update_key("translation_style", translation_style, add_missing=True)
             st.rerun()
 
-        demucs_available = importlib.util.find_spec("demucs") is not None
+        from core.settings_options import demucs_available as can_enable_demucs
+        demucs_installed = importlib.util.find_spec("demucs") is not None
+        demucs_available = can_enable_demucs()  # turning it on installs it on the next start
         if not demucs_available and load_key("demucs"):
             update_key("demucs", False)
         demucs = st.toggle(
@@ -308,6 +317,8 @@ def page_setting():
         if demucs != load_key("demucs"):
             update_key("demucs", demucs)
             st.rerun()
+        if demucs and not demucs_installed:
+            st.warning(t("Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it."))
 
         from core._1_ytdlp import is_audio_only_input
         audio_only = is_audio_only_input()

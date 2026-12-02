@@ -206,5 +206,7 @@
     "Fixed voice": "固定音色",
     "Another voice of fish.audio": "fish.audio 上的其他音色",
     "Voice ID or the address of its page": "音色 ID 或音色页面的网址",
-    "Open a voice on fish.audio and copy the address of its page": "在 fish.audio 打开喜欢的音色，复制它页面的网址"
+    "Open a voice on fish.audio and copy the address of its page": "在 fish.audio 打开喜欢的音色，复制它页面的网址",
+    "Local ASR is not installed yet. Restart VideoLingo (uv run start.py) to install it: several GB with PyTorch.": "本地语音识别尚未安装。重新启动 VideoLingo（uv run start.py）即可安装：包含 PyTorch，需要数 GB 空间。",
+    "Vocal separation is not installed yet. Restart VideoLingo (uv run start.py) to install it.": "人声分离尚未安装。重新启动 VideoLingo（uv run start.py）即可安装。"
 }

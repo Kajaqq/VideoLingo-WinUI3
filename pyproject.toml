@@ -2,11 +2,16 @@
 # uv project for VideoLingo
 # ------------
 # `uv sync` builds .venv from this file and uv.lock; `uv run start.py` does that and
-# starts the app. Run `uv lock` after changing a pin.
+# starts the app, adding the extras that config.yaml needs. Run `uv lock` after changing a pin.
 #
-#   uv sync                                   CUDA 12.8 PyTorch (default; runs on CPU without a GPU)
-#   uv sync --extra cpu --no-group cu128      CPU-only PyTorch (smaller download)
-#   uv sync --extra whisperx                  add the optional WhisperX backend (not on macOS)
+# The base install has no PyTorch: transcription and translation go through APIs.
+# Local models are extras, and each needs one PyTorch build extra (cu128 or cpu) on Windows/Linux:
+#
+#   uv sync                                               API-only (ElevenLabs/MAI ASR, any LLM API)
+#   uv sync --extra local-asr --extra cu128               local Qwen3-ASR with CUDA 12.8 PyTorch
+#   uv sync --extra local-asr --extra cpu                 local Qwen3-ASR with CPU-only PyTorch
+#   uv sync --extra demucs --extra cu128                  Demucs vocal separation
+#   uv sync --extra local-asr --extra whisperx --extra cu128   the WhisperX backend (not on macOS)
 
 [project]
 name = "videolingo"
@@ -15,16 +20,15 @@ description = "Video translation, localization and dubbing: ASR, LLM translation
 readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
-    "librosa>=0.11,<2",
     "numpy>=1.26,<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "numpy>=2.1,<3; sys_platform != 'darwin' or platform_machine != 'x86_64'",
-    # Recent Numba/llvmlite releases no longer ship Intel macOS wheels.
-    "numba>=0.61,<0.63; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "openai>=1.109.1,<4",
     "opencv-python>=4.11,<6",
     "openpyxl>=3.1.5,<4",
     "pandas>=2.2.3,<4",
     "pydub>=0.25.1,<0.26",
+    # Reference clips for voice cloning (core/_9_refer_audio.py); came with librosa before it moved to local-asr.
+    "soundfile>=0.12,<1",
     "static-ffmpeg==3.0",
     "PyYAML>=6.0.3,<7",
     "requests>=2.32.5,<3",
@@ -43,8 +47,19 @@ dependencies = [
     "fonttools>=4.68,<5",
     "autocorrect-py>=2.14,<3",
     "edge-tts>=7.2.8,<8",
-    # Local ASR: qwen-asr (Transformers 4) on Windows/Linux/Intel Mac,
-    # mlx-audio (Transformers 5) on Apple Silicon.
+    "syllables>=1.1.5,<2",
+    "pypinyin>=0.55,<1",
+    "g2p-en>=2.1,<3",
+    "xmltodict>=1.0.4,<2",
+]
+
+[project.optional-dependencies]
+# Local ASR: qwen-asr (Transformers 4) on Windows/Linux/Intel Mac,
+# mlx-audio (Transformers 5) on Apple Silicon. Needs a PyTorch extra on Windows/Linux.
+local-asr = [
+    "librosa>=0.11,<2",
+    # Recent Numba/llvmlite releases no longer ship Intel macOS wheels.
+    "numba>=0.61,<0.63; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "qwen-asr==0.0.6; sys_platform != 'darwin' or platform_machine != 'arm64'",
     "silero-vad>=6.2.3,<6.3",
     "transformers>=4.57.6,<5; sys_platform != 'darwin' or platform_machine != 'arm64'",
@@ -55,30 +70,34 @@ dependencies = [
     "nagisa==0.2.11; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "soynlp==0.0.493; sys_platform == 'darwin' and platform_machine == 'arm64'",
     # PyTorch on macOS comes from PyPI (2.2.x is the last Intel macOS build). Windows and
-    # Linux take it from the `cu128` group (default) or the `cpu` extra below.
+    # Linux take it from the `cu128` or `cpu` extra below.
     "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "torchaudio==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "torchvision==0.17.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "torch==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "torchaudio==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "torchvision==0.23.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    # Vocal separation. Its sphn dependency has no Intel macOS wheel.
-    "demucs>=4.1.0,<5; sys_platform != 'darwin' or platform_machine != 'x86_64'",
-    "syllables>=1.1.5,<2",
-    "pypinyin>=0.55,<1",
-    "g2p-en>=2.1,<3",
-    "xmltodict>=1.0.4,<2",
 ]
-
-[project.optional-dependencies]
-# CPU-only PyTorch for Windows and Linux. Use with `--no-group cu128`.
+# Vocal separation. Its sphn dependency has no Intel macOS wheel. Needs a PyTorch extra on Windows/Linux.
+demucs = [
+    "demucs>=4.1.0,<5; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "torch==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torchaudio==2.8.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torchvision==0.23.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+# PyTorch builds for Windows and Linux; they conflict. start.py adds one whenever a local model extra is on.
+cu128 = [
+    "torch==2.8.0; sys_platform != 'darwin'",
+    "torchaudio==2.8.0; sys_platform != 'darwin'",
+    "torchvision==0.23.0; sys_platform != 'darwin'",
+]
 cpu = [
     "torch==2.8.0; sys_platform != 'darwin'",
     "torchaudio==2.8.0; sys_platform != 'darwin'",
     "torchvision==0.23.0; sys_platform != 'darwin'",
 ]
-# Optional local WhisperX backend (docs/pages/docs/whisperx-manual.en-US.md). Not on macOS:
-# WhisperX needs huggingface-hub<1 and Torch 2.8, which MLX (Apple Silicon) and Intel Macs lack.
+# Optional local WhisperX backend (docs/pages/docs/whisperx-manual.en-US.md), used with local-asr.
+# Not on macOS: WhisperX needs huggingface-hub<1 and Torch 2.8, which MLX (Apple Silicon) and Intel Macs lack.
 whisperx = [
     "whisperx>=3.8.6,<3.9; sys_platform != 'darwin'",
     "ctranslate2>=4.5,<5; sys_platform != 'darwin'",
@@ -90,12 +109,6 @@ whisperx = [
 dev = [
     "pytest>=8",
 ]
-# CUDA 12.8 PyTorch for Windows and Linux, installed by default.
-cu128 = [
-    "torch==2.8.0; sys_platform != 'darwin'",
-    "torchaudio==2.8.0; sys_platform != 'darwin'",
-    "torchvision==0.23.0; sys_platform != 'darwin'",
-]
 
 # ------------
 # uv settings
@@ -104,8 +117,8 @@ cu128 = [
 [tool.uv]
 # Flat layout (core/, api.py, st.py): run from the checkout, don't build a wheel.
 package = false
-default-groups = ["dev", "cu128"]
-conflicts = [[{ extra = "cpu" }, { group = "cu128" }]]
+default-groups = ["dev"]
+conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
@@ -120,15 +133,15 @@ explicit = true
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
-    { index = "pytorch-cu128", group = "cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
 ]
 torchaudio = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
-    { index = "pytorch-cu128", group = "cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
 ]
 torchvision = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
-    { index = "pytorch-cu128", group = "cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
 ]
 
 [tool.pytest.ini_options]

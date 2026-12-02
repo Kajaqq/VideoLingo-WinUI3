@@ -31,7 +31,8 @@ def prepare_audio(media_file, media_type, demucs):
         return _RAW_AUDIO_FILE
     from importlib.util import find_spec
     if find_spec("demucs") is None:
-        raise RuntimeError("Vocal separation is not installed. Turn it off in settings or install Demucs separately.")
+        raise RuntimeError("Vocal separation is not installed. Restart VideoLingo with `uv run start.py` "
+                           "(it installs Demucs when demucs is on), or turn it off in settings.")
     from core.asr_backend.demucs_vl import demucs_audio
     demucs_audio()
     return normalize_audio_volume(_VOCAL_AUDIO_FILE, _VOCAL_AUDIO_FILE, format="mp3")

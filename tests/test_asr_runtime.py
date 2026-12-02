@@ -210,6 +210,7 @@ class LocalBackendTests(unittest.TestCase):
         engine.assert_not_called()
         self.assertEqual(identity["backend"], "whisperx")
 
+    @unittest.skipIf(importlib.util.find_spec("torch") is None, "needs the local-asr extra (speech edges use torch)")
     def test_forced_wrong_language_fails_through_the_real_qwen_backend(self):
         # The "still degenerate" branch end to end: real qwen_asr_local.transcribe_audio with only
         # the model session faked, reached from _2_asr.transcribe; nothing is written or cached.

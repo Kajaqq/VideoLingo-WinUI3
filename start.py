@@ -1,18 +1,24 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = []
+# dependencies = ["ruamel.yaml>=0.19.1,<0.20"]
 # ///
 """Sync VideoLingo's environment with uv, then start the web UI or the local API.
 
-`uv run start.py` runs this file in an empty script environment (the header above), so
+`uv run start.py` runs this file in a small script environment (the header above), so
 uv does not sync the project before this script has chosen the right extras:
 
-    uv run start.py                  sync (CUDA 12.8 PyTorch by default), then start the web UI
+    uv run start.py                  sync, then start the web UI
     uv run start.py --api [--port N] sync, then start the local HTTP API
     uv run start.py --check          check the environment without installing anything
     uv run start.py --install        sync and prepare the environment without starting anything
-    uv run start.py --torch cpu      switch to CPU-only PyTorch (remembered by the environment)
-    uv run start.py --whisperx       add the optional WhisperX backend (kept on later runs)
+    uv run start.py --local-asr      add local ASR (Qwen3-ASR, PyTorch; kept on later runs)
+    uv run start.py --demucs         add Demucs vocal separation (PyTorch; kept on later runs)
+    uv run start.py --whisperx       add the WhisperX backend (implies --local-asr; kept on later runs)
+    uv run start.py --torch cpu      CPU-only PyTorch for those extras (remembered by the environment)
+
+The base install has no PyTorch. Local ASR and Demucs are also added when config.yaml selects
+them (whisper.runtime "local", demucs true), so switching to them in the app installs them on
+the next start.
 
 The environment is `.venv`, or the folder in UV_PROJECT_ENVIRONMENT.
 """
@@ -89,6 +95,29 @@ def find_uv():
 # Sync options
 # ------------
 
+def load_config():
+    """config.yaml as a dict; empty when it is missing or unreadable."""
+    try:
+        from ruamel.yaml import YAML
+        config = YAML(typ="safe").load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return config if isinstance(config, dict) else {}
+
+
+def config_features(config):
+    """Extras that config.yaml needs: local ASR when whisper.runtime is local, Demucs when on."""
+    whisper = config.get("whisper") or {}
+    if not isinstance(whisper, dict):
+        whisper = {}
+    features = set()
+    if str(whisper.get("runtime", "local")).lower() == "local":
+        features.add("local-asr")
+    if config.get("demucs") is True:
+        features.add("demucs")
+    return features
+
+
 def torch_choice(requested, venv):
     """Explicit --torch wins; otherwise keep the build already installed, else CUDA 12.8."""
     if requested:
@@ -97,19 +126,33 @@ def torch_choice(requested, venv):
     return "cpu" if version.endswith("+cpu") else "cu128"
 
 
-def sync_options(args, venv):
+def selected_features(args, venv, config):
+    """Extras to sync: asked for now, needed by config.yaml, or already installed."""
+    features = config_features(config)
+    if args.local_asr or installed_version(venv, "qwen_asr") or installed_version(venv, "mlx_audio"):
+        features.add("local-asr")
+    if args.demucs or installed_version(venv, "demucs"):
+        features.add("demucs")
+    if args.whisperx or installed_version(venv, "whisperx"):
+        features.update({"local-asr", "whisperx"})
+    return features
+
+
+def sync_options(args, venv, config=None):
     # --inexact keeps packages that are not in the lock: spaCy language models are
     # installed at runtime with `uv pip install` and must survive the next sync.
     options = ["--inexact"]
-    if torch_choice(args.torch, venv) == "cpu":
-        options += ["--extra", "cpu", "--no-group", "cu128"]
-    if args.whisperx or installed_version(venv, "whisperx"):
-        options += ["--extra", "whisperx"]
+    features = selected_features(args, venv, load_config() if config is None else config)
+    for extra in ("local-asr", "demucs", "whisperx"):
+        if extra in features:
+            options += ["--extra", extra]
+    if features:
+        options += ["--extra", torch_choice(args.torch, venv)]
     return options
 
 
-def unsupported_platform():
-    """Explain why the default stack cannot install here, before uv fails on missing wheels."""
+def unsupported_platform(local_asr=True):
+    """Explain why the selected stack cannot install here, before uv fails on missing wheels."""
     if platform.system() != "Darwin" or platform.machine() == "x86_64":
         return None
     if platform.machine() != "arm64":
@@ -119,7 +162,7 @@ def unsupported_platform():
         major = int(release.split(".")[0])
     except ValueError:
         return None
-    if major < 14:
+    if major < 14 and local_asr:
         return (f"Apple Silicon needs macOS 14 or newer: mlx (used by the default Qwen3-ASR engine) "
                 f"only ships macOS 14+ wheels, and this Mac runs macOS {release}.")
     return None
@@ -159,9 +202,12 @@ def build_parser():
     mode.add_argument("--check", action="store_true", help="check the environment without installing or launching")
     mode.add_argument("--install", action="store_true", help="sync and prepare the environment, then exit")
     parser.add_argument("--port", type=int, help="port of the local HTTP API (with --api; 0 picks a free one)")
-    parser.add_argument("--torch", choices=("cu128", "cpu"),
-                        help="PyTorch build for Windows/Linux (default: keep the installed one, else cu128)")
+    parser.add_argument("--local-asr", action="store_true", help="also install local ASR (Qwen3-ASR and PyTorch)")
+    parser.add_argument("--demucs", action="store_true", help="also install Demucs vocal separation (and PyTorch)")
     parser.add_argument("--whisperx", action="store_true", help="also install the optional WhisperX backend")
+    parser.add_argument("--torch", choices=("cu128", "cpu"),
+                        help="PyTorch build for Windows/Linux, used by the local extras "
+                             "(default: keep the installed one, else cu128)")
     return parser
 
 
@@ -194,17 +240,21 @@ def main(argv=None):
         check = subprocess.run([str(python), "env_check.py", "--check"], cwd=ROOT, env=venv_environment(python, uv))
         return status or check.returncode
 
-    reason = unsupported_platform()
-    if reason:
-        print(f"ERROR: {reason}")
-        return 1
     if not uv:
         print("ERROR: uv was not found. Install it (https://docs.astral.sh/uv/) and run: uv run start.py")
         return 1
     if not ensure_config():
         return 1
+    options = sync_options(args, venv)
+    if args.torch and "--extra" not in options:
+        print(f"Note: --torch {args.torch} has no effect without local models. "
+              f"Add --local-asr or --demucs to install them with that PyTorch build.")
+    reason = unsupported_platform(local_asr="local-asr" in options)
+    if reason:
+        print(f"ERROR: {reason}")
+        return 1
 
-    sync = subprocess.run([uv, "sync", *sync_options(args, venv)], cwd=ROOT, env=uv_environment(venv))
+    sync = subprocess.run([uv, "sync", *options], cwd=ROOT, env=uv_environment(venv))
     if sync.returncode:
         print("ERROR: uv sync failed. Check the messages above and your connection, then run uv run start.py again.")
         return sync.returncode

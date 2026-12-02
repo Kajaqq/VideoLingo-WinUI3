@@ -158,7 +158,9 @@ def resolve_engine(requested=None):
     if not _installed(module):
         package = "mlx-audio" if engine == "mlx" else "qwen-asr"
         raise ImportError(
-            f"Qwen ASR engine '{engine}' needs the '{package}' package. Run `uv run start.py` to repair the environment. "
+            f"Local ASR is not installed: Qwen ASR engine '{engine}' needs the '{package}' package. "
+            "Restart VideoLingo with `uv run start.py` (it installs local ASR when whisper.runtime is local), "
+            "or run `uv run start.py --install --local-asr`. Or choose the elevenlabs or mai runtime. "
             "To use WhisperX instead, run `uv run start.py --whisperx` "
             "and set whisper.backend to whisperx "
             "(docs/pages/docs/whisperx-manual.en-US.md)."

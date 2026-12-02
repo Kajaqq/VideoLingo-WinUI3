@@ -8,6 +8,12 @@
 > uv migration: dependencies are declared in `pyproject.toml` and locked in `uv.lock`;
 > `requirements.txt`, `setup_env.py` and `installer.py` were removed. Mentions of them
 > in the verification notes below are historical.
+>
+> Optional local models: the base install is API-only and has no PyTorch. Local ASR
+> (qwen-asr or mlx-audio, silero-vad, librosa, Transformers, Hub) is the `local-asr` extra,
+> Demucs the `demucs` extra; on Windows/Linux each needs the `cu128` or `cpu` PyTorch extra.
+> `start.py` adds them from `config.yaml`, its flags and what is installed. "Default"
+> below means the default local ASR stack, which is now installed only with `local-asr`.
 
 This change retains the existing WhisperX, Streamlit, subtitle and dubbing
 architecture. It updates application dependencies within compatible API ranges,
@@ -17,9 +23,9 @@ without vendored libraries, package-metadata overrides or a CUDA 13 requirement.
 
 `uv run start.py` runs `uv sync --inexact` on every start, so the environment
 (`.venv`, or `UV_PROJECT_ENVIRONMENT`) always matches `uv.lock`; uv installs Python 3.12
-when needed. PyTorch for Windows/Linux comes from the default `cu128` dependency
-group or, with `--torch cpu`, from the `cpu` extra; the two conflict, and `start.py`
-keeps whichever build is installed. `--inexact` keeps spaCy language models, which
+when needed. The base install has no PyTorch. When `local-asr`, `demucs` or `whisperx`
+is selected, PyTorch for Windows/Linux comes from the `cu128` extra or, with `--torch cpu`,
+from the `cpu` extra; the two conflict, and `start.py` keeps whichever build is installed. `--inexact` keeps spaCy language models, which
 are installed at runtime outside the lock.
 
 To refresh dependencies within the declared ranges, run `uv lock --upgrade` and
@@ -73,7 +79,7 @@ torchvision 0.17.2, NumPy 1.26 and Numba below 0.63, with Qwen3-ASR on CPU.
 The optional Demucs package is skipped on Intel Macs because its `sphn` dependency
 has no x86_64 macOS wheel. Dubbing still works with reference clips from the original audio, but the final video does not retain the original background sound unless separation is installed manually.
 Other platforms retain the PyTorch 2.8 family. `start.py` still stops on
-Apple Silicon below macOS 14, where mlx has no wheels. The `whisperx` extra installs
+Apple Silicon below macOS 14, where mlx has no wheels, when `local-asr` is selected. The `whisperx` extra installs
 nothing on macOS, because WhisperX 3.8's `huggingface-hub<1` conflicts with mlx-audio's `>=1`.
 
 Why the split: every mlx-audio release that includes Qwen3-ASR requires

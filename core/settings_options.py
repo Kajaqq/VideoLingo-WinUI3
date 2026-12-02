@@ -63,6 +63,14 @@ def is_installed(module):
     return importlib.util.find_spec(module) is not None
 
 
+def demucs_available():
+    """Whether vocal separation can be turned on: installed, or installable by the next
+    `uv run start.py` (the `demucs` extra), which has no Intel macOS build."""
+    import platform
+    intel_mac = platform.system() == "Darwin" and platform.machine() == "x86_64"
+    return is_installed("demucs") or not intel_mac
+
+
 def setting_options(configured_language=None):
     """Everything a settings page needs to fill its dropdowns."""
     from core.utils.config_utils import load_key_or
@@ -71,7 +79,7 @@ def setting_options(configured_language=None):
                                   for label, code in recognition_languages(configured_language).items()],
         "enums": {key: list(values) for key, values in enum_settings().items()},
         "whisperx_installed": is_installed("whisperx"),
-        "demucs_available": is_installed("demucs"),
+        "demucs_available": demucs_available(),
         "video_formats": list(load_key_or("allowed_video_formats", [])),
         "audio_formats": list(load_key_or("allowed_audio_formats", [])),
     }

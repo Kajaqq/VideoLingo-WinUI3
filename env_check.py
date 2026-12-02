@@ -88,9 +88,18 @@ def load_config() -> dict:
     return config if isinstance(config, dict) else {}
 
 
+def local_asr_selected() -> bool:
+    whisper = load_config().get("whisper") or {}
+    return str(whisper.get("runtime", "local")).lower() == "local"
+
+
 def whisperx_selected() -> bool:
     whisper = load_config().get("whisper") or {}
     return whisper.get("runtime", "local") == "local" and whisper.get("backend", "qwen") == "whisperx"
+
+
+def demucs_selected() -> bool:
+    return load_config().get("demucs") is True
 
 
 # ------------
@@ -172,25 +181,36 @@ def health_check(quiet=False, quick=False) -> int:
         "streamlit": None,
         "openai": None,
         "pandas": None,
-        "torch": torch_version,
-        "torchaudio": torch_version,
-        "torchvision": vision_version,
         "spacy": "3.8.",
-        qwen_asr_package(): None,
     }
+    local_asr = local_asr_selected()
+    demucs = demucs_selected()
+    if local_asr:
+        required[qwen_asr_package()] = None
     for package, prefix in required.items():
         version = package_version(package)
         if version is None:
-            errors.append(f"missing package: {package}")
+            hint = " (local ASR is selected; run uv run start.py to install it)" if package == qwen_asr_package() else ""
+            errors.append(f"missing package: {package}{hint}")
         elif prefix and not version.split("+")[0].startswith(prefix):
             errors.append(f"{package} version {version} does not match expected {prefix}*")
-    builds = torch_builds()
-    if len(builds) != 1:
-        errors.append("torch, torchaudio and torchvision must use the same CPU/CUDA build; run uv run start.py")
-    elif not quick and builds == {"cpu"} and detect_nvidia_gpu():
-        warnings.append("NVIDIA GPU found but PyTorch is the CPU build; run uv run start.py --torch cu128")
-    if package_version("demucs") is None:
-        warnings.append("demucs is not installed; vocal separation will be unavailable")
+    torch_needed = local_asr or (demucs and package_version("demucs") is not None)
+    if torch_needed or package_version("torch") is not None:
+        torch_required = {"torch": torch_version, "torchaudio": torch_version, "torchvision": vision_version}
+        for package, prefix in torch_required.items():
+            version = package_version(package)
+            if version is None:
+                if torch_needed:
+                    errors.append(f"missing package: {package}")
+            elif not version.split("+")[0].startswith(prefix):
+                errors.append(f"{package} version {version} does not match expected {prefix}*")
+        builds = torch_builds()
+        if len(builds) != 1:
+            errors.append("torch, torchaudio and torchvision must use the same CPU/CUDA build; run uv run start.py")
+        elif not quick and builds == {"cpu"} and detect_nvidia_gpu():
+            warnings.append("NVIDIA GPU found but PyTorch is the CPU build; run uv run start.py --torch cu128")
+    if demucs and package_version("demucs") is None:
+        warnings.append("demucs is not installed; vocal separation will be unavailable. Run uv run start.py to install it")
     if platform.system() == "Linux" and not noto_cjk_font_available():
         warnings.append("Noto CJK fonts are not installed; CJK subtitle burn-in may fail")
     try:
@@ -220,10 +240,10 @@ def health_check(quiet=False, quick=False) -> int:
     if not quiet:
         print("\nEnvironment check")
         print(f"  python: {sys.version.split()[0]} ({sys.prefix})")
-        for package in ["streamlit", "torch", "torchaudio", "spacy", qwen_asr_package(), "demucs", "whisperx"]:
+        for package in ["streamlit", "spacy", "torch", "torchaudio", qwen_asr_package(), "demucs", "whisperx"]:
             version = package_version(package)
             if version or package != "whisperx":
-                print(f"  {package}: {version or 'missing'}")
+                print(f"  {package}: {version or 'not installed'}")
         for warning in warnings:
             print(f"  WARN: {warning}")
         for error in errors:
@@ -272,25 +292,29 @@ def print_storage_report() -> None:
     print("\nStorage")
     try:
         from huggingface_hub import constants, scan_cache_dir
-        cache = Path(constants.HF_HUB_CACHE)
-        if os.environ.get("HF_HUB_CACHE"):
-            source = "HF_HUB_CACHE"
-        elif os.environ.get("HUGGINGFACE_HUB_CACHE"):
-            source = "HUGGINGFACE_HUB_CACHE"
-        elif os.environ.get("HF_HOME"):
-            source = "HF_HOME"
-        else:
-            source = "default"
-        print(f"  Hugging Face model cache ({source}): {cache}")
-        repos = sorted(scan_cache_dir(cache).repos, key=lambda r: r.repo_id) if cache.is_dir() else []
-        for repo in repos:
-            if repo.repo_type == "model" and repo.size_on_disk:
-                print(f"    {repo.repo_id}: {repo.size_on_disk / 1024 ** 3:.2f} GB")
-        if not any(r.size_on_disk for r in repos):
-            print("    (empty) Models download here on first use. To share models that another tool "
-                  "already downloaded, set HF_HOME to that tool's cache folder.")
-    except Exception as exc:  # informational only
-        print(f"  Hugging Face model cache: unavailable ({exc})")
+    except ImportError:
+        print("  Hugging Face model cache: not used (local ASR is not installed)")
+    else:
+        try:
+            cache = Path(constants.HF_HUB_CACHE)
+            if os.environ.get("HF_HUB_CACHE"):
+                source = "HF_HUB_CACHE"
+            elif os.environ.get("HUGGINGFACE_HUB_CACHE"):
+                source = "HUGGINGFACE_HUB_CACHE"
+            elif os.environ.get("HF_HOME"):
+                source = "HF_HOME"
+            else:
+                source = "default"
+            print(f"  Hugging Face model cache ({source}): {cache}")
+            repos = sorted(scan_cache_dir(cache).repos, key=lambda r: r.repo_id) if cache.is_dir() else []
+            for repo in repos:
+                if repo.repo_type == "model" and repo.size_on_disk:
+                    print(f"    {repo.repo_id}: {repo.size_on_disk / 1024 ** 3:.2f} GB")
+            if not any(r.size_on_disk for r in repos):
+                print("    (empty) Models download here on first use. To share models that another tool "
+                      "already downloaded, set HF_HOME to that tool's cache folder.")
+        except Exception as exc:  # informational only
+            print(f"  Hugging Face model cache: unavailable ({exc})")
     try:
         model_dir = load_config().get("model_dir")
         local = (ROOT / model_dir).resolve() if model_dir else None
@@ -325,7 +349,8 @@ def main(argv=None) -> int:
         return health_check(quiet=args.quiet, quick=True)
     status = health_check(quiet=args.quiet)
     if not args.quiet:
-        print_asr_summary()
+        if local_asr_selected() and package_version(qwen_asr_package()):
+            print_asr_summary()
         print_storage_report()
     return status
 

@@ -52,6 +52,10 @@ def _base(host):
     return _requirements(PYPROJECT['project']['dependencies'], HOSTS[host])
 
 
+def _extra(name, host):
+    return _requirements(PYPROJECT['project']['optional-dependencies'][name], HOSTS[host])
+
+
 @pytest.mark.parametrize('host,engine,transformers_major', [
     ('apple', 'mlx-audio', '5'),
     ('intel_mac', 'qwen-asr', '4'),
@@ -59,7 +63,7 @@ def _base(host):
     ('windows', 'qwen-asr', '4'),
 ])
 def test_qwen_asr_requirements_follow_platform(monkeypatch, host, engine, transformers_major):
-    reqs = _base(host)
+    reqs = _extra('local-asr', host)
     other = {'mlx-audio', 'qwen-asr'} - {engine}
     assert engine in reqs and not other.intersection(reqs)
     assert len(reqs['transformers']) == len(reqs['huggingface-hub']) == 1
@@ -70,33 +74,40 @@ def test_qwen_asr_requirements_follow_platform(monkeypatch, host, engine, transf
     assert env_check.qwen_asr_package() == engine
 
 
+LOCAL_MODEL_PACKAGES = TORCH_PACKAGES | {
+    'qwen-asr', 'mlx-audio', 'transformers', 'huggingface-hub', 'silero-vad', 'librosa', 'demucs',
+}
+
+
 def test_default_dependencies_leave_out_optional_stacks():
     for host in HOSTS:
         names = set(_base(host))
         assert not names.intersection(WHISPERX_PACKAGES)
+        assert not names.intersection(LOCAL_MODEL_PACKAGES)
         assert not names.intersection({'moviepy', 'replicate', 'resampy'})
-        assert 'spacy' in names
+        assert {'spacy', 'openai', 'soundfile'} <= names
 
 
-@pytest.mark.parametrize('host,torch_in_base,demucs', [
+@pytest.mark.parametrize('host,torch_from_pypi,demucs', [
     ('apple', True, True), ('intel_mac', True, False), ('linux', False, True), ('windows', False, True),
 ])
-def test_torch_comes_from_cu128_group_or_cpu_extra_off_macos(host, torch_in_base, demucs):
-    names = set(_base(host))
-    assert bool(TORCH_PACKAGES & names) == torch_in_base
-    assert not torch_in_base or TORCH_PACKAGES <= names
-    assert ('demucs' in names) == demucs
-    cu128 = _requirements(PYPROJECT['dependency-groups']['cu128'], HOSTS[host])
-    cpu = _requirements(PYPROJECT['project']['optional-dependencies']['cpu'], HOSTS[host])
-    assert set(cu128) == set(cpu) == (set() if torch_in_base else TORCH_PACKAGES)
+def test_torch_comes_from_cu128_or_cpu_extra_off_macos(host, torch_from_pypi, demucs):
+    local_asr = set(_extra('local-asr', host))
+    assert bool(TORCH_PACKAGES & local_asr) == torch_from_pypi
+    assert not torch_from_pypi or TORCH_PACKAGES <= local_asr
+    assert ('demucs' in _extra('demucs', host)) == demucs
+    cu128 = _extra('cu128', host)
+    cpu = _extra('cpu', host)
+    assert set(cu128) == set(cpu) == (set() if torch_from_pypi else TORCH_PACKAGES)
     for name in cu128:
         assert str(cu128[name][0].specifier) == str(cpu[name][0].specifier)
 
 
-def test_cu128_is_default_and_conflicts_with_cpu():
+def test_torch_extras_conflict_and_none_is_default():
     uv = PYPROJECT['tool']['uv']
-    assert 'cu128' in uv['default-groups']
-    assert [{'extra': 'cpu'}, {'group': 'cu128'}] in uv['conflicts']
+    assert uv['default-groups'] == ['dev']
+    assert 'cu128' not in PYPROJECT.get('dependency-groups', {})
+    assert [{'extra': 'cpu'}, {'extra': 'cu128'}] in uv['conflicts']
     indexes = {index['name']: index['url'] for index in uv['index']}
     for name in TORCH_PACKAGES:
         sources = {(s.get('extra') or s.get('group')): indexes[s['index']] for s in uv['sources'][name]}
@@ -132,17 +143,36 @@ def _args(*argv):
     return start.build_parser().parse_args(list(argv))
 
 
-@pytest.mark.parametrize('installed,argv,expected', [
-    ({}, [], ['--inexact']),
-    ({'torch': '2.8.0+cu128'}, [], ['--inexact']),
-    ({'torch': '2.8.0+cpu'}, [], ['--inexact', '--extra', 'cpu', '--no-group', 'cu128']),
-    ({'torch': '2.8.0+cpu'}, ['--torch', 'cu128'], ['--inexact']),
-    ({'torch': '2.8.0+cu128'}, ['--torch', 'cpu'], ['--inexact', '--extra', 'cpu', '--no-group', 'cu128']),
-    ({}, ['--whisperx'], ['--inexact', '--extra', 'whisperx']),
-    ({'whisperx': '3.8.6', 'torch': '2.8.0+cpu'}, [], ['--inexact', '--extra', 'cpu', '--no-group', 'cu128', '--extra', 'whisperx']),
+API_ONLY = {'whisper': {'runtime': 'mai'}, 'demucs': False}
+LOCAL = ['--extra', 'local-asr']
+
+
+@pytest.mark.parametrize('installed,argv,config,expected', [
+    ({}, [], API_ONLY, []),
+    ({'torch': '2.8.0+cpu'}, [], API_ONLY, []),
+    ({}, [], {}, LOCAL + ['--extra', 'cu128']),
+    ({}, [], {'whisper': {'runtime': 'local'}}, LOCAL + ['--extra', 'cu128']),
+    ({}, [], {'whisper': {'runtime': 'elevenlabs'}, 'demucs': True}, ['--extra', 'demucs', '--extra', 'cu128']),
+    ({}, ['--local-asr'], API_ONLY, LOCAL + ['--extra', 'cu128']),
+    ({}, ['--local-asr', '--torch', 'cpu'], API_ONLY, LOCAL + ['--extra', 'cpu']),
+    ({}, ['--demucs'], API_ONLY, ['--extra', 'demucs', '--extra', 'cu128']),
+    ({'qwen_asr': '0.0.6', 'torch': '2.8.0+cpu'}, [], API_ONLY, LOCAL + ['--extra', 'cpu']),
+    ({'mlx_audio': '0.5.5'}, [], API_ONLY, LOCAL + ['--extra', 'cu128']),
+    ({'qwen_asr': '0.0.6', 'torch': '2.8.0+cpu'}, ['--torch', 'cu128'], API_ONLY, LOCAL + ['--extra', 'cu128']),
+    ({'demucs': '4.1.0', 'torch': '2.8.0+cu128'}, [], API_ONLY, ['--extra', 'demucs', '--extra', 'cu128']),
+    ({}, ['--whisperx'], API_ONLY, LOCAL + ['--extra', 'whisperx', '--extra', 'cu128']),
+    ({'whisperx': '3.8.6', 'torch': '2.8.0+cpu'}, [], API_ONLY, LOCAL + ['--extra', 'whisperx', '--extra', 'cpu']),
 ])
-def test_sync_options_keep_the_installed_choices(tmp_path, installed, argv, expected):
-    assert start.sync_options(_args(*argv), _venv(tmp_path, **installed)) == expected
+def test_sync_options_follow_config_flags_and_installed_extras(tmp_path, installed, argv, config, expected):
+    assert start.sync_options(_args(*argv), _venv(tmp_path, **installed), config) == ['--inexact'] + expected
+
+
+def test_sync_options_read_config_yaml(tmp_path, monkeypatch):
+    monkeypatch.setattr(start, 'ROOT', tmp_path)
+    venv = _venv(tmp_path)
+    assert start.sync_options(_args(), venv) == ['--inexact'] + LOCAL + ['--extra', 'cu128']  # no config: local default
+    (tmp_path / 'config.yaml').write_text("whisper:\n  runtime: 'mai'\ndemucs: false\n", encoding='utf-8')
+    assert start.sync_options(_args(), venv) == ['--inexact']
 
 
 def test_environment_dir_follows_uv_project_environment(tmp_path, monkeypatch):
@@ -172,6 +202,14 @@ def test_unsupported_platform(monkeypatch, system, machine, release, expected):
     assert (reason is None) if expected is None else (expected in reason)
 
 
+def test_old_apple_silicon_mac_can_install_without_local_asr(monkeypatch):
+    monkeypatch.setattr(start.platform, 'system', lambda: 'Darwin')
+    monkeypatch.setattr(start.platform, 'machine', lambda: 'arm64')
+    monkeypatch.setattr(start.platform, 'mac_ver', lambda: ('13.6.1', ('', '', ''), ''))
+    assert start.unsupported_platform(local_asr=False) is None
+    assert 'macOS 14' in start.unsupported_platform(local_asr=True)
+
+
 @pytest.fixture
 def start_env(tmp_path, monkeypatch):
     """A fake environment and uv; records every command start.py runs."""
@@ -181,7 +219,8 @@ def start_env(tmp_path, monkeypatch):
     python.write_text('')
     monkeypatch.setattr(start, 'environment_dir', lambda: venv)
     monkeypatch.setattr(start, 'find_uv', lambda: str(tmp_path / 'uv'))
-    monkeypatch.setattr(start, 'unsupported_platform', lambda: None)
+    monkeypatch.setattr(start, 'unsupported_platform', lambda **kwargs: None)
+    monkeypatch.setattr(start, 'load_config', lambda: {})
     calls, codes = [], {}
     def run(cmd, **kwargs):
         calls.append([str(part) for part in cmd])
@@ -242,7 +281,7 @@ def test_missing_config_and_example_stops_before_sync(start_env, tmp_path, monke
 
 def test_unsupported_platform_stops_before_sync(start_env, monkeypatch, capsys):
     _, calls, _ = start_env
-    monkeypatch.setattr(start, 'unsupported_platform', lambda: 'Unsupported macOS CPU architecture')
+    monkeypatch.setattr(start, 'unsupported_platform', lambda **kwargs: 'Unsupported macOS CPU architecture')
     assert start.main([]) == 1
     assert not calls
     assert 'ERROR: Unsupported macOS CPU architecture' in capsys.readouterr().out
@@ -310,6 +349,7 @@ def test_prepare_downloads_ffmpeg_and_reports_failure(monkeypatch, capsys):
 
 
 def test_storage_report_lists_shared_models_without_writing(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('huggingface_hub')  # the local-asr extra
     hub = tmp_path / 'hf' / 'hub'
     blob = hub / 'models--Systran--faster-whisper-large-v3' / 'blobs' / 'abc'
     blob.parent.mkdir(parents=True)
@@ -332,6 +372,7 @@ def test_storage_report_lists_shared_models_without_writing(tmp_path, monkeypatc
 
 
 def test_storage_report_explains_empty_cache(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('huggingface_hub')  # the local-asr extra
     from huggingface_hub import constants
     monkeypatch.setattr(constants, 'HF_HUB_CACHE', str(tmp_path / 'missing'))
     monkeypatch.delenv('VIDEOLINGO_FFMPEG_DIR', raising=False)
@@ -342,6 +383,7 @@ def test_storage_report_explains_empty_cache(tmp_path, monkeypatch, capsys):
 
 
 def test_storage_report_recognizes_huggingface_hub_cache(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('huggingface_hub')  # the local-asr extra
     from huggingface_hub import constants
     hub = tmp_path / 'legacy-hub'
     monkeypatch.setattr(constants, 'HF_HUB_CACHE', str(hub))
@@ -355,9 +397,9 @@ def test_storage_report_recognizes_huggingface_hub_cache(tmp_path, monkeypatch, 
 
 
 def _versions(builds=('cpu', 'cpu', 'cpu'), host='intel_mac'):
-    """Installed versions that satisfy the default dependencies of a host."""
+    """Installed versions that satisfy the default dependencies and local ASR of a host."""
     versions = {}
-    for name, reqs in _base(host).items():
+    for name, reqs in {**_base(host), **_extra('local-asr', host)}.items():
         lower = [s.version for s in reqs[0].specifier if s.operator in ('==', '>=')]
         versions[name] = lower[0] if lower else '1.0'
     torch_versions = ('2.2.2', '2.2.2', '0.17.2') if host == 'intel_mac' else ('2.8.0', '2.8.0', '0.23.0')
@@ -377,6 +419,8 @@ def _patch_health(monkeypatch, versions, gpu=False, host='intel_mac'):
     monkeypatch.setattr(env_check, 'validate_ffmpeg', lambda: 'FFmpeg test runtime')
     monkeypatch.setattr(env_check, 'noto_cjk_font_available', lambda: True)
     monkeypatch.setattr(env_check, 'whisperx_selected', lambda: False)
+    monkeypatch.setattr(env_check, 'local_asr_selected', lambda: True)
+    monkeypatch.setattr(env_check, 'demucs_selected', lambda: False)
 
 
 @pytest.mark.parametrize('builds,expected', [
@@ -404,6 +448,26 @@ def test_health_check_requires_platform_qwen_package(monkeypatch, capsys):
     del versions[package]
     assert env_check.health_check() == 1
     assert f'missing package: {package}' in capsys.readouterr().out
+
+
+def test_api_only_install_needs_no_torch_or_local_asr(monkeypatch, capsys):
+    versions = {name: value for name, value in _versions(host='windows').items()
+                if name not in LOCAL_MODEL_PACKAGES}
+    _patch_health(monkeypatch, versions, gpu=True, host='windows')
+    monkeypatch.setattr(env_check, 'local_asr_selected', lambda: False)
+    assert env_check.health_check() == 0
+    assert 'ERROR:' not in capsys.readouterr().out
+    monkeypatch.setattr(env_check, 'local_asr_selected', lambda: True)
+    assert env_check.health_check() == 1
+    output = capsys.readouterr().out
+    assert 'missing package: qwen-asr' in output and 'missing package: torch' in output
+
+
+def test_demucs_selected_but_missing_is_a_warning(monkeypatch, capsys):
+    _patch_health(monkeypatch, _versions())
+    monkeypatch.setattr(env_check, 'demucs_selected', lambda: True)
+    assert env_check.health_check() == 0
+    assert 'demucs is not installed' in capsys.readouterr().out
 
 
 def test_quick_check_detects_missing_dependencies_without_runtime_probes(monkeypatch):

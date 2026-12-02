@@ -10,7 +10,7 @@ The following outlines the core technical modules and workflows:
 
 **1. Installation and Setup:**
 
-*   `start.py`: The launcher. Runs `uv sync` with the chosen PyTorch build (`cu128` default, `--torch cpu`) and optional WhisperX (`--whisperx`), prepares FFmpeg through `env_check.py`, then starts the Streamlit UI or the HTTP API (`--api`).
+*   `start.py`: The launcher. Runs `uv sync` for the API-only base plus the optional extras that `config.yaml` or the flags select (`--local-asr`, `--demucs`, `--whisperx`), with the chosen PyTorch build for them (`cu128` default, `--torch cpu`), prepares FFmpeg through `env_check.py`, then starts the Streamlit UI or the HTTP API (`--api`).
 *   `env_check.py`: Post-sync setup and health check: downloads the managed FFmpeg, installs Noto CJK fonts on Linux, and reports missing packages, mismatched PyTorch builds and FFmpeg problems (`--check`, `--quick-check`, `--prepare`).
 *   `pyproject.toml` / `uv.lock`: Dependencies and their locked versions, managed by uv.
 

@@ -18,6 +18,7 @@ or commit timestamps alone, determine the effective dependency versions.
 | BUILDER-305 (unreleased) | Default local ASR becomes Qwen3-ASR + Qwen3-ForcedAligner. Removes whisperx, pyannote-audio, ctranslate2 and torchcodec from `requirements.txt` and the installer's WhisperX stage (installer now has 6 stages). Adds marker-split engines: `qwen-asr==0.0.6` with Transformers 4.57/Hub <1 outside Apple Silicon; `mlx-audio>=0.5.5,<0.6` with Transformers 5/Hub 1 plus nagisa/soynlp on Apple Silicon (macOS ≥14). Torch 2.8 family unchanged. WhisperX is not an installer option; install it yourself from `docs/pages/docs/whisperx-manual.*.md`. On Apple Silicon the installer removes the WhisperX stack (whisperx, torchcodec, faster-whisper, ctranslate2, pyannote-*) (hub <1 conflict) unless another installed package still needs one, and does not install WhisperX again. It re-registers stale project metadata before syncing so pip reports no conflict against the old requirements. The installer stops early on Intel Macs and on Apple Silicon below macOS 14. |
 | #624 (pending) | Setup uses Python 3.12. Intel Macs use qwen-asr on CPU with Torch/torchaudio 2.2.2, torchvision 0.17.2, NumPy 1.26 and Numba <0.63; optional Demucs is skipped because sphn has no Intel macOS wheel. Apple Silicon still uses MLX on macOS 14+. Windows/Linux retain Torch 2.8. |
 | uv migration | `pyproject.toml` + `uv.lock` replace `requirements.txt`, `setup.py`, `setup_env.py`, `installer.py`, `install.py` and `launch.py`. `start.py` runs `uv sync --inexact`; `env_check.py` keeps the FFmpeg download, Linux CJK fonts and health checks. PyTorch on Windows/Linux: default `cu128` group or `cpu` extra (`--torch cpu`); cu126 dropped. WhisperX becomes the optional `whisperx` extra (not on macOS). Demucs becomes a default dependency (not on Intel Macs). `--auto-mirror` dropped in favour of `UV_DEFAULT_INDEX`. |
+| Optional local models | The base install is API-only (no PyTorch). Local ASR (qwen-asr/mlx-audio, silero-vad, librosa, Transformers, Hub, macOS PyTorch) moves to the `local-asr` extra and Demucs to the `demucs` extra. The `cu128` group becomes an extra that conflicts with `cpu`, and neither is default. `start.py` adds the extras from `config.yaml` (`whisper.runtime: local`, `demucs: true`), `--local-asr` / `--demucs` / `--whisperx`, and what is installed, plus one PyTorch extra. `soundfile` becomes a direct dependency. Locked versions unchanged. Docker and Colab keep the full stack. |
 
 Full current application bounds are in `pyproject.toml` and the resolved versions in
 `uv.lock`. Do not copy an older PR's intermediate version list into setup.
@@ -25,7 +26,8 @@ Full current application bounds are in `pyproject.toml` and the resolved version
 ## Deployment alignment
 
 - Host: `uv run start.py` runs `uv sync --inexact` (uv provides Python 3.12), then
-  `env_check.py --prepare`. Windows/Linux get cu128 PyTorch by default; `--torch cpu`
+  `env_check.py --prepare`. PyTorch is installed only with the local model extras;
+  Windows/Linux then get cu128 PyTorch by default; `--torch cpu`
   selects the `cpu` extra, and the installed build is kept on later starts. Drivers
   older than CUDA capability 12.8 need an update or `--torch cpu`.
 - Docker: CUDA 12.8.1/cuDNN runtime on Ubuntu 24.04, `uv sync --locked` into

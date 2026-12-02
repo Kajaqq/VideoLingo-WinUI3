@@ -124,11 +124,13 @@ uv run start.py
 
 To start it later, run `uv run start.py` again from the VideoLingo folder. Apple Silicon uses MLX; Intel Macs use CPU recognition. By default, Intel Mac dubbing uses the new voice without the original background sound.
 
-`uv run start.py` syncs the environment from `pyproject.toml` and `uv.lock` on every start (quick when nothing changed), then opens the web UI. Options:
+`uv run start.py` syncs the environment from `pyproject.toml` and `uv.lock` on every start (quick when nothing changed), then opens the web UI. The base install is API-only (about 0.7 GB, no PyTorch). Local speech recognition and vocal separation are optional extras: `start.py` adds them when `config.yaml` selects them (`whisper.runtime: local`, vocal separation on), so switching to them in the app installs them on the next start. Options:
 
 | Command | What it does |
 |:--------|:-------------|
-| `uv run start.py --torch cpu` | CPU-only PyTorch on Windows/Linux (smaller download). The default is CUDA 12.8 (`cu128`), which also runs on CPU. The choice is kept on later starts; `--torch cu128` switches back |
+| `uv run start.py --local-asr` | Also install local speech recognition (Qwen3-ASR with PyTorch, several GB). It is also installed automatically when `whisper.runtime` is `local`, and kept on later starts |
+| `uv run start.py --demucs` | Also install Demucs vocal separation (with PyTorch). It is also installed automatically when vocal separation is turned on, and kept on later starts |
+| `uv run start.py --torch cpu` | CPU-only PyTorch on Windows/Linux for the local models (smaller download). The default is CUDA 12.8 (`cu128`), which also runs on CPU. The choice is kept on later starts; `--torch cu128` switches back |
 | `uv run start.py --whisperx` | Also install the optional [WhisperX](/docs/pages/docs/whisperx-manual.en-US.md) backend (Windows/Linux). It is kept on later starts |
 | `uv run start.py --install` | Install or update without starting the app |
 | `uv run start.py --check` | Check the environment without installing anything |

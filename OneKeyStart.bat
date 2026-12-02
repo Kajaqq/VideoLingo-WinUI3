@@ -44,7 +44,7 @@ if defined CHECK_ONLY (
 where uv >nul 2>nul
 if errorlevel 1 goto install_failed
 
-rem start.py syncs the environment with uv (the first run downloads several GB), then starts the web UI.
+rem start.py syncs the environment with uv (local speech recognition adds several GB), then starts the web UI.
 echo %C_GREEN%Starting VideoLingo...%C_RESET%
 uv run start.py 2>&1 | powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\streamlit-log.ps1"
 goto end
