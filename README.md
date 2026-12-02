@@ -131,6 +131,7 @@ To start it later, run `uv run start.py` again from the VideoLingo folder. Apple
 | `uv run start.py --local-asr` | Also install local speech recognition (Qwen3-ASR with PyTorch, several GB). It is also installed automatically when `whisper.runtime` is `local`, and kept on later starts |
 | `uv run start.py --demucs` | Also install Demucs vocal separation (with PyTorch). It is also installed automatically when vocal separation is turned on, and kept on later starts |
 | `uv run start.py --torch cpu` | CPU-only PyTorch on Windows/Linux for the local models (smaller download). The default is CUDA 12.8 (`cu128`), which also runs on CPU. The choice is kept on later starts; `--torch cu128` switches back |
+| `uv run start.py --torch cu126` | CUDA 12.6 PyTorch for older NVIDIA GPUs (Maxwell and Pascal, compute capability 5.0 to 6.1), which the cu128 build no longer supports. Kept on later starts |
 | `uv run start.py --whisperx` | Also install the optional [WhisperX](/docs/pages/docs/whisperx-manual.en-US.md) backend (Windows/Linux). It is kept on later starts |
 | `uv run start.py --install` | Install or update without starting the app |
 | `uv run start.py --check` | Check the environment without installing anything |

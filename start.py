@@ -15,6 +15,7 @@ uv does not sync the project before this script has chosen the right extras:
     uv run start.py --demucs         add Demucs vocal separation (PyTorch; kept on later runs)
     uv run start.py --whisperx       add the WhisperX backend (implies --local-asr; kept on later runs)
     uv run start.py --torch cpu      CPU-only PyTorch for those extras (remembered by the environment)
+    uv run start.py --torch cu126    CUDA 12.6 PyTorch for Maxwell and Pascal GPUs (cu128 needs Volta or newer)
 
 The base install has no PyTorch. Local ASR and Demucs are also added when config.yaml selects
 them (whisper.runtime "local", demucs true), so switching to them in the app installs them on
@@ -122,8 +123,8 @@ def torch_choice(requested, venv):
     """Explicit --torch wins; otherwise keep the build already installed, else CUDA 12.8."""
     if requested:
         return requested
-    version = installed_version(venv, "torch") or ""
-    return "cpu" if version.endswith("+cpu") else "cu128"
+    build = (installed_version(venv, "torch") or "").partition("+")[2]
+    return build if build in ("cpu", "cu126") else "cu128"
 
 
 def selected_features(args, venv, config):
@@ -205,9 +206,9 @@ def build_parser():
     parser.add_argument("--local-asr", action="store_true", help="also install local ASR (Qwen3-ASR and PyTorch)")
     parser.add_argument("--demucs", action="store_true", help="also install Demucs vocal separation (and PyTorch)")
     parser.add_argument("--whisperx", action="store_true", help="also install the optional WhisperX backend")
-    parser.add_argument("--torch", choices=("cu128", "cpu"),
-                        help="PyTorch build for Windows/Linux, used by the local extras "
-                             "(default: keep the installed one, else cu128)")
+    parser.add_argument("--torch", choices=("cu128", "cu126", "cpu"),
+                        help="PyTorch build for Windows/Linux, used by the local extras; cu126 for "
+                             "Maxwell/Pascal GPUs (default: keep the installed one, else cu128)")
     return parser
 
 

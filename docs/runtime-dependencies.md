@@ -11,7 +11,7 @@
 >
 > Optional local models: the base install is API-only and has no PyTorch. Local ASR
 > (qwen-asr or mlx-audio, silero-vad, librosa, Transformers, Hub) is the `local-asr` extra,
-> Demucs the `demucs` extra; on Windows/Linux each needs the `cu128` or `cpu` PyTorch extra.
+> Demucs the `demucs` extra; on Windows/Linux each needs the `cu128`, `cu126` or `cpu` PyTorch extra.
 > `start.py` adds them from `config.yaml`, its flags and what is installed. "Default"
 > below means the default local ASR stack, which is now installed only with `local-asr`.
 
@@ -24,8 +24,8 @@ without vendored libraries, package-metadata overrides or a CUDA 13 requirement.
 `uv run start.py` runs `uv sync --inexact` on every start, so the environment
 (`.venv`, or `UV_PROJECT_ENVIRONMENT`) always matches `uv.lock`; uv installs Python 3.12
 when needed. The base install has no PyTorch. When `local-asr`, `demucs` or `whisperx`
-is selected, PyTorch for Windows/Linux comes from the `cu128` extra or, with `--torch cpu`,
-from the `cpu` extra; the two conflict, and `start.py` keeps whichever build is installed. `--inexact` keeps spaCy language models, which
+is selected, PyTorch for Windows/Linux comes from the `cu128` extra or, with `--torch cu126` / `--torch cpu`,
+from the `cu126` / `cpu` extra; the three conflict, and `start.py` keeps whichever build is installed. `--inexact` keeps spaCy language models, which
 are installed at runtime outside the lock.
 
 To refresh dependencies within the declared ranges, run `uv lock --upgrade` and
@@ -45,7 +45,9 @@ this refresh retains Transformers 4 and the matched Torch stack rather than
 forcing incompatible latest releases.
 
 Windows and Linux use CUDA 12.8 wheels (cu128, which also run on CUDA 13-capable
-drivers) by default, or CPU wheels with `--torch cpu`. CUDA 12.6 wheels are no longer offered. With WhisperX installed,
+drivers) by default, or CPU wheels with `--torch cpu`. PyTorch 2.8's cu128 wheels need a Volta
+(sm_70) or newer GPU; `--torch cu126` installs the CUDA 12.6 wheels, which still cover Maxwell and
+Pascal (sm_50 to sm_61). The desktop app's setup wizard picks the build from the GPU's compute capability. With WhisperX installed,
 CTranslate2's Windows build also needs CUDA 12 cuBLAS. Drivers can be newer than the runtime used by the app.
 The cu128 wheels also run without an NVIDIA GPU; `--torch cpu` only saves download size.
 FFmpeg and ffprobe are installed automatically by `env_check.py --prepare` (run by `start.py`) using

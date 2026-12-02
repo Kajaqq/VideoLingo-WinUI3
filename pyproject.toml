@@ -5,10 +5,11 @@
 # starts the app, adding the extras that config.yaml needs. Run `uv lock` after changing a pin.
 #
 # The base install has no PyTorch: transcription and translation go through APIs.
-# Local models are extras, and each needs one PyTorch build extra (cu128 or cpu) on Windows/Linux:
+# Local models are extras, and each needs one PyTorch build extra (cu128, cu126 or cpu) on Windows/Linux:
 #
 #   uv sync                                               API-only (ElevenLabs/MAI ASR, any LLM API)
 #   uv sync --extra local-asr --extra cu128               local Qwen3-ASR with CUDA 12.8 PyTorch
+#   uv sync --extra local-asr --extra cu126               the same with CUDA 12.6 (Maxwell and Pascal GPUs)
 #   uv sync --extra local-asr --extra cpu                 local Qwen3-ASR with CPU-only PyTorch
 #   uv sync --extra demucs --extra cu128                  Demucs vocal separation
 #   uv sync --extra local-asr --extra whisperx --extra cu128   the WhisperX backend (not on macOS)
@@ -86,7 +87,13 @@ demucs = [
     "torchvision==0.23.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 # PyTorch builds for Windows and Linux; they conflict. start.py adds one whenever a local model extra is on.
+# cu128 runs on Volta (sm_70) and newer; cu126 still covers Maxwell and Pascal (sm_50 to sm_61).
 cu128 = [
+    "torch==2.8.0; sys_platform != 'darwin'",
+    "torchaudio==2.8.0; sys_platform != 'darwin'",
+    "torchvision==0.23.0; sys_platform != 'darwin'",
+]
+cu126 = [
     "torch==2.8.0; sys_platform != 'darwin'",
     "torchaudio==2.8.0; sys_platform != 'darwin'",
     "torchvision==0.23.0; sys_platform != 'darwin'",
@@ -118,11 +125,16 @@ dev = [
 # Flat layout (core/, api.py, st.py): run from the checkout, don't build a wheel.
 package = false
 default-groups = ["dev"]
-conflicts = [[{ extra = "cpu" }, { extra = "cu128" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cu128" }, { extra = "cu126" }]]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
 explicit = true
 
 [[tool.uv.index]]
@@ -134,14 +146,17 @@ explicit = true
 torch = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
     { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu126", extra = "cu126", marker = "sys_platform != 'darwin'" },
 ]
 torchaudio = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
     { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu126", extra = "cu126", marker = "sys_platform != 'darwin'" },
 ]
 torchvision = [
     { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
     { index = "pytorch-cu128", extra = "cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu126", extra = "cu126", marker = "sys_platform != 'darwin'" },
 ]
 
 [tool.pytest.ini_options]

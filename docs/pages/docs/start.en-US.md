@@ -161,6 +161,7 @@ The base install is API-only (about 0.7 GB, no PyTorch): translation and dubbing
 | `uv run start.py --local-asr` | Also install local speech recognition (Qwen3-ASR). It is kept on later starts |
 | `uv run start.py --demucs` | Also install Demucs vocal separation (not on Intel Macs). It is kept on later starts |
 | `uv run start.py --torch cpu` | CPU-only PyTorch on Windows/Linux for the local models (smaller download). The default is CUDA 12.8 (`cu128`), which also runs on CPU. The choice is kept on later starts; `--torch cu128` switches back |
+| `uv run start.py --torch cu126` | CUDA 12.6 PyTorch for older NVIDIA GPUs (Maxwell and Pascal, compute capability 5.0 to 6.1), which the cu128 build no longer supports. Kept on later starts |
 | `uv run start.py --whisperx` | Also install the optional [WhisperX](whisperx-manual.en-US.md) backend (Windows/Linux, with local speech recognition). It is kept on later starts |
 | `uv run start.py --install` | Install or update without starting the app |
 | `uv run start.py --check` | Check the environment without installing anything |
@@ -244,7 +245,7 @@ To reuse what is already on your computer, set these as user environment variabl
 ### GPU runtime
 
 - Install a driver compatible with your NVIDIA GPU. `nvidia-smi` reports the driver's CUDA capability, not an installed Toolkit version.
-- PyTorch is only installed with local speech recognition or vocal separation; an API-only install needs no GPU. On Windows and Linux, PyTorch is the CUDA 12.8 build (`cu128`) unless you chose `--torch cpu`. It needs a driver that reports CUDA capability 12.8 or newer; with an older driver, update it or use `--torch cpu`. Without an NVIDIA GPU the cu128 build runs on the CPU.
+- PyTorch is only installed with local speech recognition or vocal separation; an API-only install needs no GPU. On Windows and Linux, PyTorch is the CUDA 12.8 build (`cu128`) unless you chose `--torch cpu` or `--torch cu126`. The cu128 build needs a Volta (compute capability 7.0) or newer GPU; for Maxwell and Pascal GPUs use `--torch cu126`. It needs a driver that reports CUDA capability 12.8 or newer; with an older driver, update it or use `--torch cpu`. Without an NVIDIA GPU the cu128 build runs on the CPU.
 - The default Qwen3-ASR runs on PyTorch and uses the CUDA runtime bundled with the PyTorch wheels; no separate cuBLAS/cuDNN installation is needed. WhisperX needs CUDA 12 cuBLAS and cuDNN 9; see [WhisperX](whisperx-manual.en-US.md#cuda-runtime).
 
 uv installs Python wheels; it does not install a system CUDA Toolkit. Newer CUDA 13-capable drivers do not require CUDA 13 Python packages for this project.

@@ -89,27 +89,32 @@ def test_default_dependencies_leave_out_optional_stacks():
 @pytest.mark.parametrize('host,torch_from_pypi,demucs', [
     ('apple', True, True), ('intel_mac', True, False), ('linux', False, True), ('windows', False, True),
 ])
-def test_torch_comes_from_cu128_or_cpu_extra_off_macos(host, torch_from_pypi, demucs):
+def test_torch_comes_from_cuda_or_cpu_extra_off_macos(host, torch_from_pypi, demucs):
     local_asr = set(_extra('local-asr', host))
     assert bool(TORCH_PACKAGES & local_asr) == torch_from_pypi
     assert not torch_from_pypi or TORCH_PACKAGES <= local_asr
     assert ('demucs' in _extra('demucs', host)) == demucs
     cu128 = _extra('cu128', host)
+    cu126 = _extra('cu126', host)
     cpu = _extra('cpu', host)
-    assert set(cu128) == set(cpu) == (set() if torch_from_pypi else TORCH_PACKAGES)
+    assert set(cu128) == set(cu126) == set(cpu) == (set() if torch_from_pypi else TORCH_PACKAGES)
     for name in cu128:
-        assert str(cu128[name][0].specifier) == str(cpu[name][0].specifier)
+        assert str(cu128[name][0].specifier) == str(cu126[name][0].specifier) == str(cpu[name][0].specifier)
 
 
 def test_torch_extras_conflict_and_none_is_default():
     uv = PYPROJECT['tool']['uv']
     assert uv['default-groups'] == ['dev']
     assert 'cu128' not in PYPROJECT.get('dependency-groups', {})
-    assert [{'extra': 'cpu'}, {'extra': 'cu128'}] in uv['conflicts']
+    assert [{'extra': 'cpu'}, {'extra': 'cu128'}, {'extra': 'cu126'}] in uv['conflicts']
     indexes = {index['name']: index['url'] for index in uv['index']}
     for name in TORCH_PACKAGES:
         sources = {(s.get('extra') or s.get('group')): indexes[s['index']] for s in uv['sources'][name]}
-        assert sources == {'cpu': 'https://download.pytorch.org/whl/cpu', 'cu128': 'https://download.pytorch.org/whl/cu128'}
+        assert sources == {
+            'cpu': 'https://download.pytorch.org/whl/cpu',
+            'cu128': 'https://download.pytorch.org/whl/cu128',
+            'cu126': 'https://download.pytorch.org/whl/cu126',
+        }
 
 
 def test_whisperx_extra_skips_macos():
@@ -153,6 +158,9 @@ LOCAL = ['--extra', 'local-asr']
     ({'mlx_audio': '0.5.5'}, [], API_ONLY, LOCAL + ['--extra', 'cu128']),
     ({'qwen_asr': '0.0.6', 'torch': '2.8.0+cpu'}, ['--torch', 'cu128'], API_ONLY, LOCAL + ['--extra', 'cu128']),
     ({'demucs': '4.1.0', 'torch': '2.8.0+cu128'}, [], API_ONLY, ['--extra', 'demucs', '--extra', 'cu128']),
+    ({}, ['--local-asr', '--torch', 'cu126'], API_ONLY, LOCAL + ['--extra', 'cu126']),
+    ({'demucs': '4.1.0', 'torch': '2.8.0+cu126'}, [], API_ONLY, ['--extra', 'demucs', '--extra', 'cu126']),
+    ({'qwen_asr': '0.0.6', 'torch': '2.8.0+cu126'}, ['--torch', 'cu128'], API_ONLY, LOCAL + ['--extra', 'cu128']),
     ({}, ['--whisperx'], API_ONLY, LOCAL + ['--extra', 'whisperx', '--extra', 'cu128']),
     ({'whisperx': '3.8.6', 'torch': '2.8.0+cpu'}, [], API_ONLY, LOCAL + ['--extra', 'whisperx', '--extra', 'cpu']),
 ])
