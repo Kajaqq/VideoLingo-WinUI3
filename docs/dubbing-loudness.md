@@ -38,7 +38,7 @@ comparisons before modifying TTS request segmentation.
 
 ## Validation
 
-`python -m pytest tests/test_dubbing_loudness.py -q`
+`python -m pytest tests/test_dubbing.py -q`
 
 Seven tests use real local FFmpeg and synthetic audio: silence-padding stability
 (less than 0.3 dB active-level difference), preserved 12 dB dynamics, peak headroom,

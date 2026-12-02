@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 import threading
 
-from fastapi.testclient import TestClient
 import pandas as pd
 import pytest
 import yaml
@@ -23,16 +22,8 @@ CONFIG = {
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    Path("config.yaml").write_text(yaml.safe_dump(CONFIG), encoding="utf-8")
-    monkeypatch.setattr(api, "runner", TaskRunner())
-    monkeypatch.delenv("VIDEOLINGO_API_TOKEN", raising=False)
-    with TestClient(api.app, base_url="http://127.0.0.1:8000") as client:
-        yield client
-    api.runner.stop()
-    if api.runner._thread:
-        api.runner._thread.join(3)
+def client(api_client):
+    return api_client(CONFIG)
 
 
 def write_review_files():

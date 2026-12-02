@@ -5,7 +5,6 @@ import sys
 import threading
 from types import SimpleNamespace
 
-from fastapi.testclient import TestClient
 import pytest
 import yaml
 
@@ -15,21 +14,16 @@ from core.task_runner import TaskRunner, StopTask
 from core.utils.decorator import except_handler
 
 
+API_CONFIG = {
+    "allowed_video_formats": ["mp4"], "allowed_audio_formats": ["wav", "mp3"],
+    "ytb_resolution": "360", "target_language": "English",
+    "whisper": {"language": "auto", "detected_language": "en"},
+}
+
+
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "config.yaml").write_text(yaml.safe_dump({
-        "allowed_video_formats": ["mp4"], "allowed_audio_formats": ["wav", "mp3"],
-        "ytb_resolution": "360", "target_language": "English",
-        "whisper": {"language": "auto", "detected_language": "en"},
-    }), encoding="utf-8")
-    monkeypatch.setattr(api, "runner", TaskRunner())
-    with TestClient(api.app, base_url="http://127.0.0.1:8000") as client:
-        yield client
-    api.runner.stop()
-    if api.runner._thread:
-        api.runner._thread.join(3)
-        assert not api.runner._thread.is_alive()
+def client(api_client):
+    return api_client(API_CONFIG)
 
 
 def finish(client):

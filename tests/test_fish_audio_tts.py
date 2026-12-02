@@ -1,5 +1,6 @@
-"""Fish Audio, the official API: the requests of the backend (offline, the HTTP call is replaced)."""
+"""Fish Audio (the official API) and Fish TTS on SiliconFlow: the requests of the backends (offline, the HTTP call is replaced)."""
 import struct
+from unittest.mock import Mock
 import wave
 
 import msgpack
@@ -8,6 +9,7 @@ import pytest
 from pydub import AudioSegment
 
 from core.tts_backend import fish_audio_tts as fish
+from core.tts_backend import sf_fishtts
 
 
 def _streamed_wav(seconds=1.0, rate=44100):
@@ -239,3 +241,46 @@ def test_provider_with_one_method_has_no_method_box(monkeypatch, method, boxes):
 
     assert not app.exception
     assert [box.label for box in app.selectbox] == boxes
+
+
+# ------------
+# Fish TTS on SiliconFlow (sf_fishtts)
+# ------------
+
+def _sf_reference(tmp_path):
+    audio = tmp_path / "reference.wav"
+    audio.write_bytes(b"synthetic reference")
+    return audio
+
+
+def test_sf_custom_voice_reads_key_and_returns_uri(monkeypatch, tmp_path):
+    response = Mock(status_code=200)
+    response.json.return_value = {"uri": "speech:test-voice"}
+    keys, post = [], Mock(return_value=response)
+    monkeypatch.setattr(sf_fishtts, "load_key", lambda key: keys.append(key) or "test-key")
+    monkeypatch.setattr(sf_fishtts.requests, "post", post)
+
+    assert sf_fishtts.create_custom_voice(_sf_reference(tmp_path), "Example", "test") == "speech:test-voice"
+    assert keys == ["sf_fish_tts.api_key"]
+    assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
+    assert post.call_args.kwargs["json"]["customName"] == "test"
+
+
+def test_sf_failed_speech_preserves_http_error(monkeypatch):
+    response = Mock(status_code=429, text="Rate limit")
+    response.raise_for_status.side_effect = sf_fishtts.requests.HTTPError("429 Too Many Requests")
+    monkeypatch.setattr(sf_fishtts, "load_key", lambda key: {"api_key": "test", "voice": "anna"})
+    monkeypatch.setattr(sf_fishtts.requests, "post", Mock(return_value=response))
+
+    with pytest.raises(sf_fishtts.requests.HTTPError, match="429"):
+        sf_fishtts.siliconflow_fish_tts.__wrapped__("Example", "unused.wav")
+
+
+def test_sf_missing_voice_uri_is_not_saved_as_success(monkeypatch, tmp_path):
+    response = Mock(status_code=200)
+    response.json.return_value = {}
+    monkeypatch.setattr(sf_fishtts, "load_key", lambda key: "test-key")
+    monkeypatch.setattr(sf_fishtts.requests, "post", Mock(return_value=response))
+
+    with pytest.raises(ValueError, match="voice URI"):
+        sf_fishtts.create_custom_voice(_sf_reference(tmp_path), "Example")

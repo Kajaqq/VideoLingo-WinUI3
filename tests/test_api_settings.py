@@ -2,12 +2,10 @@
 from pathlib import Path
 import threading
 
-from fastapi.testclient import TestClient
 import pytest
 import yaml
 
 import api
-from core.task_runner import TaskRunner
 from core.utils import config_utils
 
 CONFIG = """\
@@ -32,15 +30,8 @@ pause_before_translate: false
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    Path("config.yaml").write_text(CONFIG, encoding="utf-8")
-    monkeypatch.setattr(api, "runner", TaskRunner())
-    with TestClient(api.app, base_url="http://127.0.0.1:8000") as client:
-        yield client
-    api.runner.stop()
-    if api.runner._thread:
-        api.runner._thread.join(3)
+def client(api_client):
+    return api_client(CONFIG)
 
 
 def saved():

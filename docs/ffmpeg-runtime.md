@@ -80,7 +80,7 @@ qwen-asr 0.0.6, Demucs 4.1.0):
 Run the targeted offline checks after setup:
 
 ```bash
-python -m pytest tests/test_ffmpeg_runtime.py tests/test_dependencies.py tests/test_qwen_asr_local.py tests/test_audio_extract_quality.py tests/test_audio_timeline.py tests/test_dubbing_loudness.py
+python -m pytest tests/test_ffmpeg_runtime.py tests/test_dependencies.py tests/test_qwen_asr_local.py tests/test_audio_extract_quality.py tests/test_audio_timeline.py tests/test_dubbing.py
 ```
 
 macOS validation on 2026-09-27 used an Apple Silicon arm64 Mac (macOS 26.6.2,

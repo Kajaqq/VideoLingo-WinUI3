@@ -9,6 +9,7 @@ import pytest
 
 from core.asr_backend.qwen_asr_local import ISO_TO_QWEN
 from core.spacy_utils import load_nlp_model as nlp_loader
+from core import prompts
 from core.utils import config_utils
 from core.utils.config_utils import get_joiner, join_words
 
@@ -202,3 +203,197 @@ def test_japanese_aligner_tokens_preserve_text(text):
     tokens, _ = Qwen3ForceAlignProcessor().encode_timestamp(text, "Japanese")
     aligned = attach_words(text, [(token, i, i + 1) for i, token in enumerate(tokens)])
     assert join_words([item["word"] for item in aligned], "") == text
+
+
+# ------------------------------------------------------------------
+# sidebar: recognition language dropdown (#395, #264, #280, #394, #408, #475)
+# ------------------------------------------------------------------
+
+def test_recognition_languages_cover_every_qwen_language():
+    from core.asr_backend.qwen_asr_local import ISO_TO_QWEN
+    from core.st_utils.sidebar_setting import LANGUAGE_LABELS, recognition_languages
+
+    langs = recognition_languages("en")
+
+    assert list(langs.values())[:9] == ["auto", "en", "zh", "es", "ru", "fr", "de", "it", "ja"]
+    assert set(langs.values()) == {"auto", *ISO_TO_QWEN}
+    assert len(langs) == len(ISO_TO_QWEN) + 1
+    assert set(LANGUAGE_LABELS) == set(ISO_TO_QWEN)
+
+
+@pytest.mark.parametrize("configured", ["uk", "he", None])
+def test_hand_configured_language_does_not_break_the_dropdown(configured):
+    from core.st_utils.sidebar_setting import recognition_languages
+
+    langs = recognition_languages(configured)
+
+    assert list(langs.values()).index(configured) == len(langs) - 1
+
+
+# ------------------------------------------------------------------
+# split_by_mark: long videos are tokenized in batches (#238)
+# ------------------------------------------------------------------
+
+def test_batch_words_stays_below_the_byte_limit_and_cuts_after_sentences():
+    from core.spacy_utils.split_by_mark import batch_words
+
+    words = [word for i in range(300) for word in ("これは", "とても", "長い", f"文{i}", "です。")]
+
+    batches = batch_words(words, max_bytes=1000)
+
+    assert [word for batch in batches for word in batch] == words
+    assert len(batches) > 1
+    assert all(sum(len(word.encode("utf-8")) + 1 for word in batch) <= 1000 for batch in batches)
+    assert all(batch[-1].endswith("。") for batch in batches)
+
+
+def test_batch_words_without_punctuation_and_short_input():
+    from core.spacy_utils.split_by_mark import batch_words
+
+    words = ["word"] * 1000
+
+    assert batch_words(["short", "text."]) == [["short", "text."]]
+    assert batch_words([]) == []
+    batches = batch_words(words, max_bytes=100)
+    assert [word for batch in batches for word in batch] == words
+    assert all(len(batch) == 20 for batch in batches)
+
+
+def test_split_by_mark_handles_text_longer_than_the_tokenizer_limit(tmp_path, monkeypatch):
+    import sys
+    import spacy
+    import core.spacy_utils.split_by_mark  # noqa: F401  (the package re-exports the function under this name)
+    module = sys.modules["core.spacy_utils.split_by_mark"]
+
+    nlp = spacy.blank("en")
+    nlp.add_pipe("sentencizer")
+    seen = []
+
+    def limited_nlp(text):
+        seen.append(len(text.encode("utf-8")))
+        assert seen[-1] <= 49149
+        return nlp(text)
+
+    words = [word for i in range(6000) for word in ("This", "is", "sentence", "number", f"{i}.")]
+    output = tmp_path / "split_by_mark.txt"
+    monkeypatch.setattr(module, "SPLIT_BY_MARK_FILE", str(output))
+    monkeypatch.setattr(module, "load_key", lambda key: "en")
+    monkeypatch.setattr(module.pd, "read_excel", lambda path: pd.DataFrame({"text": words}))
+
+    module.split_by_mark(limited_nlp)
+
+    lines = output.read_text(encoding="utf-8").splitlines()
+    assert len(seen) > 1
+    assert lines == [f"This is sentence number {i}." for i in range(6000)]
+
+
+# ------------------------------------------------------------------
+# _3_2_split_meaning: tolerant of the split reply, mechanical fallback (#340)
+# ------------------------------------------------------------------
+
+@pytest.mark.parametrize("response,expected", [
+    ({"split1": "a b[br]c d", "split2": "a[br]b c d", "choice": "2"}, "a[br]b c d"),
+    ({"split1": "a b[br]c d", "split2": "a[br]b c d", "choice": 1}, "a b[br]c d"),
+    ({"split1": "a b[br]c d", "split2": "a[br]b c d", "choice": "split2"}, "a[br]b c d"),
+    ({"split1": "a b[br]c d", "split2": "a[br]b c d", "choice": "1 or 2"}, "a b[br]c d"),
+    ({"split1": "a b[br]c d", "split2": "a[br]b c d"}, "a b[br]c d"),
+    ({"split1": "a b<br>c d", "choice": "1"}, "a b[br]c d"),
+    ({"split1": "a b <br/> c d", "choice": "1"}, "a b [br] c d"),
+    ({"split1": "a b[BR]c d", "choice": "1"}, "a b[br]c d"),
+    ({"split1": "a b c d", "split2": "a b<BR />c d", "choice": "1"}, "a b[br]c d"),
+    ({"split1": "a b c d[br]", "split2": "a b c d", "choice": "1"}, None),
+    ({"choice": "3"}, None),
+])
+def test_pick_split(response, expected):
+    from core._3_2_split_meaning import pick_split
+
+    assert pick_split(response) == expected
+
+
+def _split_meaning(monkeypatch, language, ask_gpt):
+    import core._3_2_split_meaning as module
+
+    monkeypatch.setattr(module, "get_split_prompt", lambda *args: "prompt")
+    monkeypatch.setattr(module, "get_source_language", lambda: language)
+    monkeypatch.setattr(module, "load_key", lambda key: language)
+    monkeypatch.setattr(module, "ask_gpt", ask_gpt)
+    return module
+
+
+def test_split_sentence_accepts_html_br_and_missing_choice(monkeypatch):
+    sentence = "This is the first half of the sentence, and this is the second half of it."
+    reply = {"split1": "This is the first half of the sentence,<br>and this is the second half of it."}
+    module = _split_meaning(monkeypatch, "en", lambda *args, valid_def, **kwargs: reply if valid_def(reply)["status"] == "success" else None)
+
+    assert module.split_sentence(sentence, 2) == \
+        "This is the first half of the sentence,\n and this is the second half of it."
+
+
+@pytest.mark.parametrize("language,sentence,num_parts,expected", [
+    ("en", "This is the first half of the sentence, and this is the second half of it.", 2,
+     ["This is the first half of the sentence,", "and this is the second half of it."]),
+    ("en", "one two three four five six seven eight nine ten eleven twelve", 3,
+     ["one two three four", "five six seven eight", "nine ten eleven twelve"]),
+    ("zh", "今天我们来聊一聊人工智能的未来，以及它会怎样改变每个人的生活", 2,
+     ["今天我们来聊一聊人工智能的未来，", "以及它会怎样改变每个人的生活"]),
+    ("zh", "今天我们来聊一聊人工智能的未来以及它会怎样改变每个人的生活", 2,
+     ["今天我们来聊一聊人工智能的未", "来以及它会怎样改变每个人的生活"]),
+    ("en", "Supercalifragilisticexpialidocious", 2, ["Supercalifragilisticexpialidocious"]),
+])
+def test_split_falls_back_to_a_mechanical_split(monkeypatch, language, sentence, num_parts, expected):
+    def failing_ask_gpt(*args, **kwargs):
+        raise ValueError("❎ API response error: Split failed, no [br] found")
+
+    module = _split_meaning(monkeypatch, language, failing_ask_gpt)
+
+    result = module.split_sentence(sentence, num_parts).split("\n")
+
+    assert result == expected
+    assert "".join(result).replace(" ", "") == sentence.replace(" ", "")
+
+
+def test_split_does_not_swallow_a_stop_request(monkeypatch):
+    from core.task_runner import StopTask
+
+    def stopped(*args, **kwargs):
+        raise StopTask()
+
+    module = _split_meaning(monkeypatch, "en", stopped)
+
+    with pytest.raises(StopTask):
+        module.split_sentence("some long sentence that was being split", 2)
+
+
+# ------------
+# Source language: the selection, the detection and spaCy
+# ------------
+
+def _source_config(monkeypatch, tmp_path, language, detected):
+    path = tmp_path / "config.yaml"
+    path.write_text(f"whisper:\n  language: {language}\n  detected_language: {detected}\n", encoding="utf-8")
+    monkeypatch.setattr(config_utils, "CONFIG_PATH", str(path))
+
+
+def test_manual_selection_updates_both_fields(monkeypatch, tmp_path):
+    _source_config(monkeypatch, tmp_path, "en", "en")
+    config_utils.update_key("whisper.language", "ja")
+    assert config_utils.load_key("whisper.detected_language") == "ja"
+    config_utils.update_key("whisper.language", "auto")
+    assert config_utils.load_key("whisper.detected_language") == "ja"
+    config_utils.update_key("whisper.detected_language", "fr")
+    assert config_utils.load_key("whisper.language") == "auto"
+    assert config_utils.get_source_language() == "fr"
+
+
+def test_nlp_uses_explicit_non_english_language_despite_stale_detection(monkeypatch, tmp_path):
+    _source_config(monkeypatch, tmp_path, "ja", "en")
+    with patch.object(nlp_loader.spacy, "load") as load:
+        nlp_loader.init_nlp()
+    load.assert_called_once_with(nlp_loader.get_spacy_model("ja"))
+    assert "**ja**" in prompts.get_split_prompt("Example")
+
+
+def test_unknown_auto_language_requires_transcription(monkeypatch):
+    monkeypatch.setattr(config_utils, "load_key", lambda key: {"language": "auto", "detected_language": "auto"})
+    with pytest.raises(ValueError, match="Run transcription"):
+        config_utils.get_source_language()

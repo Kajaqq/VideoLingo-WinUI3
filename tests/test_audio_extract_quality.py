@@ -1,10 +1,12 @@
 """Offline regressions for raw extraction quality and reference audio (#533); no models, TTS or network."""
 import ast
+import io
 import math
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import wave
 
 import pytest
 
@@ -190,3 +192,21 @@ def test_shipped_config_restores_v2_extraction_defaults():
     yaml = pytest.importorskip('yaml')
     config = yaml.safe_load((ROOT / 'config.yaml').read_text(encoding='utf-8'))
     assert config['audio'] == {'raw_sample_rate': 32000, 'raw_bitrate': '128k'}
+
+
+# ------------
+# Slices sent to cloud recognition
+# ------------
+
+def test_audio_slice(tmp_path):
+    from core.asr_backend.audio_preprocess import audio_slice_wav
+    path = tmp_path / 'audio.wav'
+    subprocess.run(['ffmpeg', '-v','error','-f','lavfi','-i','sine=frequency=440:duration=3','-ar','44100',str(path)], check=True)
+    data = audio_slice_wav(path, 1, 2)
+    with wave.open(io.BytesIO(data)) as wav:
+        assert wav.getframerate() == 16000
+        assert wav.getnchannels() == 1
+        samples = wav.readframes(32000)
+        assert len(samples) == 32000
+    with pytest.raises(ValueError):
+        audio_slice_wav(path, 2, 1)

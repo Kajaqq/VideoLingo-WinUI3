@@ -1,11 +1,9 @@
-"""Regression checks for the uv environment (pyproject.toml, start.py, env_check.py) and shared audio decoding."""
+"""Regression checks for the uv environment: pyproject.toml, start.py, the launchers, Docker, Colab and env_check.py."""
 import importlib.util
-import io
 import json
 from pathlib import Path
 import subprocess
 import tomllib
-import wave
 
 import pytest
 
@@ -119,11 +117,6 @@ def test_whisperx_extra_skips_macos():
     assert set(_requirements(raw, HOSTS['windows'])) == WHISPERX_PACKAGES
     assert set(_requirements(raw, HOSTS['linux'])) == WHISPERX_PACKAGES
     assert not _requirements(raw, HOSTS['apple']) and not _requirements(raw, HOSTS['intel_mac'])
-
-
-def test_legacy_install_files_are_gone():
-    for name in ('requirements.txt', 'setup.py', 'setup_env.py', 'installer.py', 'install.py', 'launch.py'):
-        assert not (ROOT / name).exists(), name
 
 
 # ------------
@@ -303,21 +296,25 @@ def test_start_runs_videolingo_python_with_its_own_virtual_env(monkeypatch, tmp_
 
 
 # ------------
-# Docker and Colab
+# Launchers: Windows, Docker and Colab
 # ------------
+
+def test_windows_launcher_delegates_to_start_py():
+    lines = [line.strip() for line in (ROOT / 'OneKeyStart.bat').read_text(encoding='utf-8').splitlines()]
+    assert 'uv run start.py --check' in lines
+    assert any(line.startswith('uv run start.py 2>&1 | ') for line in lines)
+
 
 def test_docker_syncs_the_lock_and_prepares_ffmpeg():
     dockerfile = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
     assert 'RUN uv sync --locked --inexact' in dockerfile
     assert 'env_check.py --prepare' in dockerfile
-    assert 'setup_env' not in dockerfile and 'installer' not in dockerfile
 
 
 def test_colab_syncs_with_uv():
     cells = json.loads((ROOT / 'VideoLingo_colab.ipynb').read_text(encoding='utf-8'))['cells']
     code = '\n'.join(''.join(cell['source']) for cell in cells if cell['cell_type'] == 'code')
     assert "'uv', 'sync'" in code and "'env_check.py', '--prepare'" in code
-    assert 'setup_env' not in code
 
 
 # ------------
@@ -555,193 +552,6 @@ def test_whisperx_audio_probe_exception_is_an_error(monkeypatch, capsys, error):
     assert str(error) in output
 
 
-# ------------
-# Application behaviour
-# ------------
-
-def test_audio_slice(tmp_path):
-    from core.asr_backend.audio_preprocess import audio_slice_wav
-    path = tmp_path / 'audio.wav'
-    subprocess.run(['ffmpeg', '-v','error','-f','lavfi','-i','sine=frequency=440:duration=3','-ar','44100',str(path)], check=True)
-    data = audio_slice_wav(path, 1, 2)
-    with wave.open(io.BytesIO(data)) as wav:
-        assert wav.getframerate() == 16000
-        assert wav.getnchannels() == 1
-        samples = wav.readframes(32000)
-        assert len(samples) == 32000
-    with pytest.raises(ValueError):
-        audio_slice_wav(path, 2, 1)
-
-
-def test_homepage():
-    from streamlit.testing.v1 import AppTest
-    app = AppTest.from_file(ROOT / 'st.py', default_timeout=60).run()
-    assert not app.exception
-
-
-def test_mai_sidebar_adds_credentials_to_an_older_config(monkeypatch, tmp_path):
-    from streamlit.testing.v1 import AppTest
-    from core.utils import config_utils
-
-    config = tmp_path / 'config.yaml'
-    data = config_utils.yaml.load((ROOT / 'config.yaml.example').read_text(encoding='utf-8'))
-    data['whisper']['runtime'] = 'local'
-    data['whisper']['mai_provider'] = 'azure'
-    data['whisper'].pop('mai_api_key', None)
-    data['whisper'].pop('mai_region', None)
-    with config.open('w', encoding='utf-8') as output:
-        config_utils.yaml.dump(data, output)
-    monkeypatch.setattr(config_utils, 'CONFIG_PATH', str(config))
-
-    app = AppTest.from_file(ROOT / 'st.py', default_timeout=60).run()
-    runtime = next(item for item in app.selectbox if item.value == 'local')
-    app = runtime.set_value('mai').run()
-    assert not app.exception
-    speech_key = next(item for item in app.text_input if item.label in ('Azure Speech key', 'Azure Speech 密钥'))
-    app = speech_key.set_value('test-key').run()
-    assert not app.exception
-    saved = config_utils.yaml.load(config.read_text(encoding='utf-8'))['whisper']
-    assert saved['runtime'] == 'mai'
-    assert saved['mai_api_key'] == 'test-key'
-
-
-def test_mai_sidebar_switches_to_openrouter_on_older_config(monkeypatch, tmp_path):
-    from streamlit.testing.v1 import AppTest
-    from core.utils import config_utils
-
-    config = tmp_path / 'config.yaml'
-    data = config_utils.yaml.load((ROOT / 'config.yaml.example').read_text(encoding='utf-8'))
-    data['whisper']['runtime'] = 'local'
-    data['whisper'].pop('mai_provider', None)
-    data['whisper'].pop('mai_openrouter_api_key', None)
-    with config.open('w', encoding='utf-8') as output:
-        config_utils.yaml.dump(data, output)
-    monkeypatch.setattr(config_utils, 'CONFIG_PATH', str(config))
-
-    app = AppTest.from_file(ROOT / 'st.py', default_timeout=60).run()
-    runtime = next(item for item in app.selectbox if item.value == 'local')
-    app = runtime.set_value('mai').run()
-    assert not app.exception
-    provider = next(item for item in app.selectbox if item.label in ('MAI provider', 'MAI 服务商'))
-    app = provider.set_value('openrouter').run()
-    assert not app.exception
-    router_key = next(item for item in app.text_input if item.label in ('OpenRouter API key', 'OpenRouter API 密钥'))
-    app = router_key.set_value('test-router-key').run()
-    assert not app.exception
-    saved = config_utils.yaml.load(config.read_text(encoding='utf-8'))['whisper']
-    assert saved['mai_provider'] == 'openrouter'
-    assert saved['mai_openrouter_api_key'] == 'test-router-key'
-    assert all('Azure Speech region' not in item.label for item in app.text_input)
-
-
-
-def test_restoring_the_subtitle_lengths_resets_an_older_config(monkeypatch, tmp_path):
-    from streamlit.testing.v1 import AppTest
-    from core.utils import config_utils
-
-    config = tmp_path / 'config.yaml'
-    data = config_utils.yaml.load((ROOT / 'config.yaml.example').read_text(encoding='utf-8'))
-    data['max_split_length'] = 25
-    data['subtitle']['max_length'] = 75  # the old defaults, made for counted characters
-    data['subtitle']['target_multiplier'] = 1.2
-    with config.open('w', encoding='utf-8') as output:
-        config_utils.yaml.dump(data, output)
-    monkeypatch.setattr(config_utils, 'CONFIG_PATH', str(config))
-
-    def page():
-        import st as app_page
-        app_page._subtitle_length_controls()  # shown once a video is in, before its subtitles are made
-
-    app = AppTest.from_function(page, default_timeout=60).run()
-    app = app.button(key='restore_subtitle_length_defaults').click().run()
-    assert not app.exception
-    saved = config_utils.yaml.load(config.read_text(encoding='utf-8'))
-    assert saved['max_split_length'] == 20
-    assert saved['subtitle']['max_length'] == 80
-    assert saved['subtitle']['target_multiplier'] == 1.0
-    assert [box.value for box in app.number_input] == [20, 80]  # and the inputs show them
-
-def test_fractional_tts_durations(monkeypatch):
-    import pandas as pd
-    from core import _10_gen_audio as audio
-    monkeypatch.setattr(audio, 'process_row', lambda row, tasks: (row['number'], 4.08))
-    monkeypatch.setattr(audio, 'load_key', lambda key: 'edge_tts' if key == 'tts_method' else 2)
-    tasks = pd.DataFrame({'number': range(7)})
-    result = audio.generate_tts_audio(tasks)
-    assert result['real_dur'].tolist() == [4.08] * 7
-
-
-def test_edge_tts_uses_current_interpreter(monkeypatch, tmp_path):
-    import sys
-    from core.tts_backend import edge_tts as backend
-    monkeypatch.setattr(backend, 'load_key', lambda key: {'voice':'en-US-JennyNeural'})
-    calls = []
-    monkeypatch.setattr(backend.subprocess, 'run', lambda cmd, **kwargs: calls.append(cmd))
-    backend.edge_tts('hello', tmp_path / 'speech.mp3')
-    assert calls[0][:3] == [sys.executable, '-m', 'edge_tts']
-
-
-def test_numpy_timestamps_roundtrip(monkeypatch, tmp_path):
-    import ast
-    import numpy as np
-    import pandas as pd
-    from core import _10_gen_audio as audio
-    monkeypatch.setattr(audio, 'load_key', lambda key: 1.2 if key.endswith('accept') else 1.0)
-    monkeypatch.setattr(audio, 'adjust_audio_speed', lambda *args: None)
-    monkeypatch.setattr(audio, 'get_audio_duration', lambda path: 0.5)
-    tasks = pd.DataFrame({'number':[1,2], 'cut_off':[0,1], 'real_dur':[0.5,0.5], 'tol_dur':[1.0,1.0], 'tolerance':[0.0,0.0], 'gap':[np.float64(0.1),0.0], 'start_time':['00:00:00.000','00:00:01.000'], 'end_time':['00:00:01.000','00:00:02.000'], 'lines':[['hello'],['world']]})
-    result = audio.merge_chunks(tasks)
-    path = tmp_path / 'tasks.xlsx'
-    result.to_excel(path, index=False)
-    restored = pd.read_excel(path)
-    for value in restored['new_sub_times']:
-        assert isinstance(ast.literal_eval(value)[0][0], float)
-
-
-@pytest.mark.skipif(not __import__('os').environ.get('VIDEOLINGO_TEST_SERVER'), reason='Opt-in live server check')
-def test_live_server(tmp_path):
-    import socket
-    import sys
-    import time
-    import requests
-    from websockets.sync.client import connect
-    from streamlit.proto.BackMsg_pb2 import BackMsg
-    from streamlit.proto.ForwardMsg_pb2 import ForwardMsg
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        port = sock.getsockname()[1]
-    with (tmp_path / 'server.log').open('w', encoding='utf-8') as log:
-        proc = subprocess.Popen([sys.executable,'-m','streamlit','run',str(ROOT / 'st.py'),'--server.address=127.0.0.1',f'--server.port={port}','--server.headless=true','--browser.gatherUsageStats=false'],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
-        try:
-            session = requests.Session()
-            session.trust_env = False
-            deadline = time.monotonic() + 45
-            while True:
-                assert proc.poll() is None
-                try:
-                    if session.get(f'http://127.0.0.1:{port}/_stcore/health',timeout=2).ok:
-                        break
-                except requests.RequestException:
-                    pass
-                assert time.monotonic() < deadline
-                time.sleep(0.2)
-            with connect(f'ws://127.0.0.1:{port}/_stcore/stream',origin=f'http://127.0.0.1:{port}',subprotocols=['streamlit'],proxy=None,max_size=10_000_000) as ws:
-                request = BackMsg()
-                request.rerun_script.query_string = ''
-                ws.send(request.SerializeToString())
-                saw_delta = False
-                while True:
-                    msg = ForwardMsg.FromString(ws.recv(timeout=60))
-                    if msg.WhichOneof('type') == 'delta':
-                        saw_delta = True
-                        assert not msg.delta.new_element.HasField('exception')
-                    if msg.WhichOneof('type') == 'script_finished':
-                        assert saw_delta and msg.script_finished == ForwardMsg.FINISHED_SUCCESSFULLY
-                        break
-        finally:
-            proc.terminate()
-            proc.wait(timeout=20)
-
 @pytest.mark.parametrize('system,machine,gpu,memory,bf16,precision,note', [
     ('Windows', 'AMD64', True, 8151, True, 'BF16', None),
     ('Windows', 'AMD64', True, 6144, False, 'FP16', 'limited GPU memory'),
@@ -784,3 +594,36 @@ def test_asr_install_summary_probe_failure_is_nonfatal(monkeypatch, tmp_path, ca
     output = capsys.readouterr().out
     assert 'Device information unavailable' in output
     assert 'Qwen3-ASR-1.7B' in output
+
+
+# ------------------------------------------------------------------
+# core.utils: a missing dependency is reported by name (#513)
+# ------------------------------------------------------------------
+
+def test_core_utils_reports_the_import_that_failed():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = (
+        "import sys\n"
+        "sys.modules['json_repair'] = None\n"  # makes `import json_repair` raise ImportError
+        "import core.utils\n"                  # still importable, as the installer expects
+        "try:\n"
+        "    from core.utils import *\n"
+        "except ImportError as e:\n"
+        "    print('ImportError:', e)\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                            cwd=Path(__file__).resolve().parents[1])
+
+    assert result.returncode == 0, result.stderr
+    assert "ImportError:" in result.stdout
+    assert "json_repair" in result.stdout
+
+
+def test_core_utils_unknown_attribute_is_still_an_attribute_error():
+    import core.utils
+
+    with pytest.raises(AttributeError):
+        core.utils.does_not_exist

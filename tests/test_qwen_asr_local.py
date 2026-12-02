@@ -618,11 +618,15 @@ def test_forced_wrong_language_is_caught(pipeline):
         else (language, "Yeah, yeah, yeah." if b - a > qwen.RETRY_WINDOW_SECONDS + 1 else ZH * 6)
     with pytest.raises(ValueError, match=r"0\.0-150\.\d+s: the selected recognition language \(English\) may not match "
                                          r"the audio \(only \d+ letters/digits, .*the probe clips sound like Chinese\)\. "
-                                         r"Use auto, or switch the Qwen3-ASR model size"):
+                                         r"Use auto, or switch the Qwen3-ASR model size") as error:
         qwen.transcribe_audio("raw.wav", "raw.wav", 0, 200)
     calls = pipeline["calls"]["asr"]
     # Long window -> sparse -> lazy auto probes -> mismatch: no retry is attempted.
     assert calls[0][2] == "English" and all(language is None for *_, language in calls[1:])
+    # The message names the probes without repeating itself.
+    message = str(error.value)
+    assert message.count("probe clips") == 2 and message.count("auto-detected probe clips of it") == 1
+    assert "; the probe clips sound like Chinese). Use auto" in message
 
 
 def test_forced_loop_with_matching_probes_retries_normally(pipeline):
@@ -652,9 +656,11 @@ def test_forced_language_in_the_wrong_script_fails_without_extra_inference(pipel
     pipeline["language"] = configured
     # Normal speech density (not sparse), so only the text check can catch it.
     pipeline["asr"] = lambda a, b, language: (language, " ".join(f"{text}{i}" for i in range(max(1, int((b - a) // 10)))))
-    with pytest.raises(ValueError, match=r"may not match the audio \(.*\((Hangul|Chinese) text\)\)\. Use auto"):
+    with pytest.raises(ValueError, match=r"output for 0\.0-150\.\d+s: the selected recognition language \(\w+\) "
+                                         r"may not match the audio \(.*\((Hangul|Chinese) text\)\)\. Use auto"):
         qwen.transcribe_audio("raw.wav", "raw.wav", 0, 200)
     assert all(language is not None for *_, language in pipeline["calls"]["asr"])  # no probes were run
+    assert len(window_calls(pipeline)) == 1  # it fails on the first window; the second is never transcribed
     assert "align" not in pipeline["calls"]
 
 
@@ -758,7 +764,7 @@ def test_auto_all_probes_unusable_fails_instead_of_guessing(pipeline):
 
 
 # ------------------------------------------------------------------
-# Round 4 follow-ups: word times inside the audio, per-window script check, message
+# Word times inside the window, the per-window script check, normalized characters
 # ------------------------------------------------------------------
 
 def test_attach_words_clamps_times_to_the_window():
@@ -786,14 +792,6 @@ def test_words_never_pass_the_window_or_audio_end(pipeline):
     assert cache.valid_result(result)
 
 
-def test_forced_wrong_script_fails_on_the_first_window(pipeline):
-    pipeline["language"] = "en"
-    pipeline["asr"] = lambda a, b, language: (language, " ".join(f"{KO}{i}" for i in range(max(1, int((b - a) // 10)))))
-    with pytest.raises(ValueError, match=r"output for 0\.0-150\.\d+s: the selected recognition language \(English\).*Hangul text"):
-        qwen.transcribe_audio("raw.wav", "raw.wav", 0, 200)
-    assert len(window_calls(pipeline)) == 1  # the second window was never transcribed
-
-
 def test_per_window_check_tolerates_an_english_heavy_window_in_chinese(pipeline):
     # A mostly-English clip inside a Chinese video: that window alone is ~90% Latin letters.
     english = "Hello everyone, today we talk about the product launch plan and the marketing budget, 然后"
@@ -808,17 +806,6 @@ def test_per_window_check_tolerates_an_english_heavy_window_in_chinese(pipeline)
 @pytest.mark.parametrize("text", ["네.", "好。", KO[:20]])
 def test_per_window_check_ignores_short_text(text):
     assert qwen.script_mismatch(text, "en", **qwen.WINDOW_SCRIPT_LIMITS) is None
-
-
-def test_probe_mismatch_message_is_not_repetitive(pipeline):
-    pipeline["language"] = "en"
-    pipeline["asr"] = lambda a, b, language: ("Chinese,English", ZH) if language is None \
-        else (language, "Yeah, yeah, yeah.")
-    with pytest.raises(ValueError) as error:
-        qwen.transcribe_audio("raw.wav", "raw.wav", 0, 200)
-    message = str(error.value)
-    assert message.count("probe clips") == 2 and message.count("auto-detected probe clips of it") == 1
-    assert "; the probe clips sound like Chinese). Use auto" in message
 
 
 @pytest.mark.parametrize("text,tokens,expected", [
@@ -933,25 +920,7 @@ def test_audiocpp_accepts_no_speech(audiocpp_responses, text):
         assert run(CLIPS[0], "English") == ("English", "")
 
 
-@pytest.mark.parametrize("body", [{}, {"words": None}, {"words": {}}, {"words": ""}, None, []])
-def test_audiocpp_requires_words(audiocpp_responses, body):
-    audiocpp_responses(body)
-    with pytest.raises(RuntimeError, match=r"audio\.cpp.*Qwen3-ForcedAligner-0.6B.*missing 'words'"):
-        qwen._align("audiocpp", "Qwen3-ForcedAligner-0.6B", [(CLIPS[0], "Hello", "English")])
-
-
-def test_audiocpp_rejects_empty_alignment_for_transcript(audiocpp_responses):
-    audiocpp_responses({"words": []})
-    with pytest.raises(RuntimeError, match=r"audio\.cpp.*Qwen3-ForcedAligner-0.6B.*empty 'words'"):
-        qwen._align("audiocpp", "Qwen3-ForcedAligner-0.6B", [(CLIPS[0], "Hello", "English")])
-
-
-def test_audiocpp_accepts_empty_alignment_for_empty_text(audiocpp_responses):
-    audiocpp_responses({"words": []})
-    assert qwen._align("audiocpp", "Qwen3-ForcedAligner-0.6B", [(CLIPS[0], "", "English")]) == [[]]
-
-
-@pytest.mark.parametrize("item", [
+MALFORMED_WORDS = [
     None, "Hello", {},
     {"start_sample": 0, "end_sample": 1600},
     {"word": "Hello", "end_sample": 1600},
@@ -961,11 +930,23 @@ def test_audiocpp_accepts_empty_alignment_for_empty_text(audiocpp_responses):
     {"word": "Hello", "start_sample": 0, "end_sample": None},
     {"word": "Hello", "start_sample": False, "end_sample": 1600},
     {"word": "Hello", "start_sample": 0, "end_sample": float("nan")},
+]
+
+
+@pytest.mark.parametrize("body,problem", [
+    *[(body, "missing 'words'") for body in ({}, {"words": None}, {"words": {}}, {"words": ""}, None, [])],
+    ({"words": []}, "empty 'words'"),  # a transcript needs at least one aligned word
+    *[({"words": [item]}, "malformed 'words' item") for item in MALFORMED_WORDS],
 ])
-def test_audiocpp_rejects_malformed_words(audiocpp_responses, item):
-    audiocpp_responses({"words": [item]})
-    with pytest.raises(RuntimeError, match=r"audio\.cpp.*Qwen3-ForcedAligner-0.6B.*malformed 'words' item"):
+def test_audiocpp_rejects_an_unusable_alignment(audiocpp_responses, body, problem):
+    audiocpp_responses(body)
+    with pytest.raises(RuntimeError, match=rf"audio\.cpp.*Qwen3-ForcedAligner-0.6B.*{problem}"):
         qwen._align("audiocpp", "Qwen3-ForcedAligner-0.6B", [(CLIPS[0], "Hello", "English")])
+
+
+def test_audiocpp_accepts_empty_alignment_for_empty_text(audiocpp_responses):
+    audiocpp_responses({"words": []})
+    assert qwen._align("audiocpp", "Qwen3-ForcedAligner-0.6B", [(CLIPS[0], "", "English")]) == [[]]
 
 
 def test_audiocpp_rejects_malformed_json(audiocpp_responses):

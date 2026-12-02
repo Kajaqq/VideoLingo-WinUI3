@@ -3,7 +3,6 @@ import importlib
 from pathlib import Path
 from types import SimpleNamespace
 
-from fastapi.testclient import TestClient
 from openai.types.chat import ChatCompletion
 import pytest
 import yaml
@@ -197,12 +196,8 @@ whisper:
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    Path("config.yaml").write_text(CONFIG, encoding="utf-8")
-    monkeypatch.setattr(api, "runner", TaskRunner())
-    with TestClient(api.app, base_url="http://127.0.0.1:8000") as client:
-        yield client
+def client(api_client):
+    return api_client(CONFIG)
 
 
 def test_openrouter_settings_are_added_to_an_older_config(client):
