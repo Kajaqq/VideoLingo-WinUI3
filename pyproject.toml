@@ -115,6 +115,7 @@ whisperx = [
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3",
 ]
 
 # ------------

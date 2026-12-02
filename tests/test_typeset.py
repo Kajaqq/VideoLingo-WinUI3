@@ -16,6 +16,8 @@ pytest.importorskip("uharfbuzz", reason="the subtitle typesetter needs uharfbuzz
 from core.utils import subtitle_fonts, typeset  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_DIR = REPO_ROOT / "output"
+OUTPUT_EXISTED = OUTPUT_DIR.exists()  # the render tests remove an output/ they made, once it is empty
 MAIN, SECONDARY = typeset.MAIN, typeset.SECONDARY
 
 # language: (script, style, a line of ordinary length, a long line)
@@ -645,6 +647,13 @@ def _relative(path):
     return os.path.relpath(os.path.realpath(path), REPO_ROOT).replace(os.sep, "/")
 
 
+def _remove_if_empty(directory):
+    try:
+        directory.rmdir()
+    except OSError:  # still in use by another worker, or already removed
+        pass
+
+
 class RenderTests(unittest.TestCase):
     """What ffmpeg and libass make of the scripts."""
 
@@ -660,11 +669,18 @@ class RenderTests(unittest.TestCase):
         The burn-in hands the filter relative paths too (subtitle_style.get_typeset_filters):
         an absolute path on Windows starts with a drive letter, which would need escaping.
         """
-        parent = REPO_ROOT / "output"
-        if not parent.exists():
-            parent.mkdir()
-            self.addCleanup(lambda: any(parent.iterdir()) or parent.rmdir())
-        directory = tempfile.TemporaryDirectory(dir=parent, prefix="test_typeset_")
+        parent = OUTPUT_DIR
+        if not OUTPUT_EXISTED:
+            self.addCleanup(_remove_if_empty, parent)
+        # Parallel workers (pytest -n) share output/: one may remove it, while empty, as another starts
+        for attempt in range(3):
+            parent.mkdir(exist_ok=True)
+            try:
+                directory = tempfile.TemporaryDirectory(dir=parent, prefix="test_typeset_")
+                break
+            except FileNotFoundError:
+                if attempt == 2:
+                    raise
         self.addCleanup(directory.cleanup)
         return _relative(directory.name)
 
@@ -706,24 +722,33 @@ class RenderTests(unittest.TestCase):
         frame, log = self._draw("format=yuv420p," + chain, LANDSCAPE)
         self.assertTrue(any(frame), log[-2000:])  # the subtitle was drawn, so ffmpeg found the script
 
-    def test_no_language_runs_off_the_frame(self):
-        for size in (LANDSCAPE, PORTRAIT, SQUARE):
-            width, height = size
-            geom = typeset.geometry(width, height)
-            side = (width - geom.max_width) / 2
-            for language, (script, style, ordinary, long) in AVAILABLE.items():
-                with self.subTest(language=language, size=size):
-                    scripts, _ = typeset.build_scripts(cues(long), cues(long), width, height)
-                    frame, log = self._draw_scripts(scripts, size)
-                    self.assertNotIn("not found in font", log)
-                    self.assertNotIn("failed to find any fallback", log)
-                    ink = _ink(frame, width, height)
-                    self.assertIsNotNone(ink, "nothing was drawn")
-                    left, right, top, bottom = ink
-                    self.assertGreaterEqual(left, side - 2)
-                    self.assertLessEqual(right, width - side + 2)
-                    self.assertLessEqual(bottom, height - geom.bottom + 2)
-                    self.assertGreater(top, height * 0.05)
+    # One test per frame shape, so parallel runs (pytest -n) can spread them over workers
+    def test_no_language_runs_off_a_landscape_frame(self):
+        self._assert_no_language_runs_off(LANDSCAPE)
+
+    def test_no_language_runs_off_a_portrait_frame(self):
+        self._assert_no_language_runs_off(PORTRAIT)
+
+    def test_no_language_runs_off_a_square_frame(self):
+        self._assert_no_language_runs_off(SQUARE)
+
+    def _assert_no_language_runs_off(self, size):
+        width, height = size
+        geom = typeset.geometry(width, height)
+        side = (width - geom.max_width) / 2
+        for language, (script, style, ordinary, long) in AVAILABLE.items():
+            with self.subTest(language=language, size=size):
+                scripts, _ = typeset.build_scripts(cues(long), cues(long), width, height)
+                frame, log = self._draw_scripts(scripts, size)
+                self.assertNotIn("not found in font", log)
+                self.assertNotIn("failed to find any fallback", log)
+                ink = _ink(frame, width, height)
+                self.assertIsNotNone(ink, "nothing was drawn")
+                left, right, top, bottom = ink
+                self.assertGreaterEqual(left, side - 2)
+                self.assertLessEqual(right, width - side + 2)
+                self.assertLessEqual(bottom, height - geom.bottom + 2)
+                self.assertGreater(top, height * 0.05)
 
     def test_libass_finds_every_face_by_the_name_written(self):
         # Every face in fonts/: the downloaded ones once they are there

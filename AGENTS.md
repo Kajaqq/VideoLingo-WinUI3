@@ -15,6 +15,7 @@ uv run start.py --check    # environment health check (installs nothing)
 uv run start.py --install  # sync the environment (uv sync) and fetch FFmpeg, create config.yaml from the example, no launch
 uv run start.py --local-asr / --demucs / --whisperx / --torch cpu|cu126   # add an optional extra (kept on later runs)
 uv run --no-sync pytest -q                         # offline test suite (after start.py has synced)
+uv run --no-sync pytest -q -n 6 --dist loadfile    # the same on 6 worker processes, about twice as fast
 uv run --no-sync pytest -q tests/test_api.py -k status   # single file / single test
 ```
 
@@ -29,6 +30,7 @@ dotnet publish desktop/src/VideoLingo.Desktop -p:PublishProfile=win-x64   # self
 - No linter or formatter is configured.
 - `tests/test_pipeline_integration.py` is a real end-to-end run that spends API credits. It is skipped unless `VIDEOLINGO_TEST_AUDIO` and `VIDEOLINGO_TEST_API_KEY` are set. Don't run it unless asked.
 - Tests must stay offline (mock network/LLM/TTS, write media into pytest temp dirs) and pass on Windows too.
+- Tests must also pass in parallel (`pytest-xdist`, in the `dev` group). Don't share files outside pytest temp dirs between test files. `--dist loadfile` keeps each file on one worker. More workers than about 6 is slower, because each worker spends ~10 s on imports and collection. For a single file or test, run without `-n`.
 - Use `--no-sync` with `uv run` for anything but `start.py`: a plain `uv run` syncs without the extras that `start.py` chose. Tests that need local ASR, Demucs or Hugging Face skip themselves in an API-only environment.
 
 ## Rules that are easy to break
