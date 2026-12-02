@@ -244,7 +244,7 @@
   <data name="SettingsRepo.Header" xml:space="preserve"><value>VideoLingo folder</value></data>
   <data name="SettingsRepo.Description" xml:space="preserve"><value>The folder with start.py and api.py. Empty: found next to the app.</value></data>
   <data name="SettingsPython.Header" xml:space="preserve"><value>Python (advanced)</value></data>
-  <data name="SettingsPython.Description" xml:space="preserve"><value>A Python 3.12 with VideoLingo installed; runs api.py directly instead of uv run start.py.</value></data>
+  <data name="SettingsPython.Description" xml:space="preserve"><value>A Python 3.14 (or 3.12/3.13) with VideoLingo installed; runs api.py directly instead of uv run start.py.</value></data>
   <data name="SettingsPythonPlaceholder" xml:space="preserve"><value>Empty: uv run start.py</value></data>
   <data name="SettingsBrowse.Content" xml:space="preserve"><value>Browse…</value></data>
   <data name="SettingsRestartBackend.Header" xml:space="preserve"><value>Backend</value></data>

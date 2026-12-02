@@ -9,7 +9,7 @@ public sealed class AppSettings
     /// <summary>The VideoLingo repository with start.py and api.py; found next to or above the app when empty.</summary>
     public string? RepoPath { get; set; }
 
-    /// <summary>Optional: a Python 3.12 with VideoLingo installed; runs api.py directly instead of uv run start.py.</summary>
+    /// <summary>Optional: a Python 3.14 (or 3.12/3.13) with VideoLingo installed; runs api.py directly instead of uv run start.py.</summary>
     public string? PythonPath { get; set; }
 
     /// <summary>The first-start setup wizard finished or was skipped; until then it opens on every start.</summary>

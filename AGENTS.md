@@ -1,6 +1,6 @@
 # AGENTS.md
 
-VideoLingo: video → ASR → LLM translation → bilingual subtitles → TTS dubbing. Python **3.12 only**, FFmpeg, `uv`.
+VideoLingo: video → ASR → LLM translation → bilingual subtitles → TTS dubbing. Python **3.14** (3.12 and 3.13 still work; Intel Macs stay on 3.12; 3.15 is not supported), FFmpeg, `uv` 0.11.25+. PyTorch is 2.9.1 everywhere except Intel Macs (2.2.2); WhisperX 3.8.6 pins torch 2.8, so a scoped uv override in `pyproject.toml` moves its pins to 2.9 (see the comment there before touching torch pins). `torch_versions()` in `env_check.py` repeats the pins and must change with them.
 
 There are three front ends on one Python core: the Streamlit page (`st.py`), the local API (`api.py`), and a native Windows app in `desktop/` (WinUI 3, C#, .NET 10) that is a pure client of that API. The desktop app covers the subtitle workflow only (no dubbing); see `desktop/README.md`.
 

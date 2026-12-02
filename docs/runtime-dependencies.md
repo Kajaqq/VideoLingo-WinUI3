@@ -22,8 +22,14 @@ without vendored libraries, package-metadata overrides or a CUDA 13 requirement.
 ## Installation and updates
 
 `uv run start.py` runs `uv sync --inexact` on every start, so the environment
-(`.venv`, or `UV_PROJECT_ENVIRONMENT`) always matches `uv.lock`; uv installs Python 3.12
-when needed. The base install has no PyTorch. When `local-asr`, `demucs` or `whisperx`
+(`.venv`, or `UV_PROJECT_ENVIRONMENT`) always matches `uv.lock`; uv installs Python 3.14
+(3.12 on Intel Macs, whose last NumPy and PyTorch builds stop there) when needed. 3.12 and 3.13
+still work. PyTorch is 2.9.1 on every Python version (the first line with 3.14 wheels), except
+2.2.2 on Intel Macs. WhisperX 3.8.6 declares Python <3.14 (uv ignores that upper bound) and pins
+`torch~=2.8.0`; a `[tool.uv] override-dependencies` entry scoped to that release moves only its
+own pins to 2.9, and `constraint-dependencies` holds WhisperX on 3.8.6. Both go once a WhisperX
+release supports PyTorch 2.9 and Python 3.14. This needs uv 0.11.25 or later. Python 3.15 is not supported: qwen-asr pins
+nagisa 0.2.11 and Demucs needs sphn, neither of which has 3.15 wheels. The base install has no PyTorch. When `local-asr`, `demucs` or `whisperx`
 is selected, PyTorch for Windows/Linux comes from the `cu128` extra or, with `--torch cu126` / `--torch cpu`,
 from the `cu126` / `cpu` extra; the three conflict, and `start.py` keeps whichever build is installed. `--inexact` keeps spaCy language models, which
 are installed at runtime outside the lock.
@@ -40,12 +46,12 @@ applies only when you have manually installed WhisperX on Windows/Linux; the
 default Qwen3-ASR stack uses Transformers 5 on Apple Silicon (see below).
 
 WhisperX 3.8.6 requires Torch/torchaudio 2.8, torchvision 0.23, TorchCodec 0.6-0.7
-and huggingface-hub below 1. Transformers 5 requires hub 1 or newer. Consequently,
+(VideoLingo overrides these to 2.9.1, 0.24.1 and 0.9; see above) and huggingface-hub below 1. Transformers 5 requires hub 1 or newer. Consequently,
 this refresh retains Transformers 4 and the matched Torch stack rather than
 forcing incompatible latest releases.
 
 Windows and Linux use CUDA 12.8 wheels (cu128, which also run on CUDA 13-capable
-drivers) by default, or CPU wheels with `--torch cpu`. PyTorch 2.8's cu128 wheels need a Volta
+drivers) by default, or CPU wheels with `--torch cpu`. The cu128 wheels (PyTorch 2.9) need a Volta
 (sm_70) or newer GPU; `--torch cu126` installs the CUDA 12.6 wheels, which still cover Maxwell and
 Pascal (sm_50 to sm_61). The desktop app's setup wizard picks the build from the GPU's compute capability. With WhisperX installed,
 CTranslate2's Windows build also needs CUDA 12 cuBLAS. Drivers can be newer than the runtime used by the app.
@@ -80,7 +86,7 @@ Intel Macs use the last macOS x86_64 PyTorch wheel family: Torch/torchaudio 2.2.
 torchvision 0.17.2, NumPy 1.26 and Numba below 0.63, with Qwen3-ASR on CPU.
 The optional Demucs package is skipped on Intel Macs because its `sphn` dependency
 has no x86_64 macOS wheel. Dubbing still works with reference clips from the original audio, but the final video does not retain the original background sound unless separation is installed manually.
-Other platforms retain the PyTorch 2.8 family. `start.py` still stops on
+Other platforms use PyTorch 2.9.1. `start.py` still stops on
 Apple Silicon below macOS 14, where mlx has no wheels, when `local-asr` is selected. The `whisperx` extra installs
 nothing on macOS, because WhisperX 3.8's `huggingface-hub<1` conflicts with mlx-audio's `>=1`.
 

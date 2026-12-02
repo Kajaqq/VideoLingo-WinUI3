@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl ca-certificates git build-essential fonts-noto-cjk fontconfig libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-# uv installs Python 3.12 and the locked dependencies with the local model extras
+# uv installs Python 3.14 (.python-version) and the locked dependencies with the local model extras
 # (local ASR and Demucs on CUDA 12.8 PyTorch). For an API-only image, drop the three --extra
 # options; for WhisperX as well, add --extra whisperx.
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
