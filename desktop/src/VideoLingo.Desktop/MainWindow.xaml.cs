@@ -61,6 +61,7 @@ public sealed partial class MainWindow : Window
             return;
         Nav.IsEnabled = false;
         Wizard.Visibility = Visibility.Visible;
+        UpdateBackendBar();
         await Wizard.OpenAsync();
     }
 
@@ -74,6 +75,7 @@ public sealed partial class MainWindow : Window
             Services.Settings.Save();
         }
         Navigate("Project");
+        UpdateBackendBar();
         if (Services.Backend.State is BackendState.Stopped)
             _ = Services.Backend.StartAsync();
     }
@@ -94,6 +96,12 @@ public sealed partial class MainWindow : Window
         var backend = Services.Backend;
         var entered = backend.State != _shownState;
         _shownState = backend.State;
+        // The wizard shows the install itself; the banner comes back when it closes
+        if (Wizard.Visibility == Visibility.Visible)
+        {
+            BackendBar.IsOpen = false;
+            return;
+        }
         BackendAction.Visibility = Visibility.Visible;
         switch (backend.State)
         {

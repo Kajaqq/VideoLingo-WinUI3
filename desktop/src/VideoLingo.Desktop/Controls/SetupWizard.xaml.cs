@@ -249,6 +249,9 @@ public sealed partial class SetupWizard : UserControl
         {
             LocalAsrBox.IsEnabled = !UsesCustomPython;
         }
+        // The PyTorch build only matters when a local feature is installed
+        var extras = LocalAsrBox.IsChecked == true || WhisperXBox.IsChecked == true || DemucsBox.IsChecked == true;
+        CudaSwitch.Visibility = extras && !UsesCustomPython ? Visibility.Visible : Visibility.Collapsed;
         UpdateButtons();
     }
 
